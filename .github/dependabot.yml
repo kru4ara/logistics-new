@@ -25,6 +25,9 @@ updates:
       # TypeScript 7 (нативный компилятор) пока не поддерживает сборка Next — ждём.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # Типы Node — по версии рантайма Vercel (сейчас 24), не новее.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
       # @supabase/ssr отвечает за вход: обновлять отдельно, с проверкой входа на превью.
       - dependency-name: "@supabase/ssr"
 

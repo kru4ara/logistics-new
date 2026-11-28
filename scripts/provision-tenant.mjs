@@ -70,7 +70,7 @@ async function api(base, token, method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
-  let data = null;
+  let data;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) {
     const msg = typeof data === 'object' && data ? data.message || data.error?.message || JSON.stringify(data) : text;

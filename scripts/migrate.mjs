@@ -129,7 +129,7 @@ async function migrateOne(name, url, opts, files) {
         // Файлы в begin/commit: при ошибке их транзакция откатывается.
         await client.query('rollback').catch(() => {});
         console.log('ОШИБКА');
-        throw new Error(`${f.version}: ${e.message}`);
+        throw new Error(`${f.version}: ${e.message}`, { cause: e });
       }
       await client.query(
         'insert into public.schema_migrations (version, checksum) values ($1, $2) on conflict (version) do update set checksum = excluded.checksum, applied_at = now(), adopted = false',
