@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   const { role } = await getSessionContext();
   if (!role) return new NextResponse(null, { status: 401 });
 
-  let body: { message?: unknown; path?: unknown } = {};
+  let body: { message?: unknown; path?: unknown };
   try {
     body = await request.json();
   } catch {

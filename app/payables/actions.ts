@@ -509,7 +509,7 @@ export async function dismissTripDouble(manualId: string): Promise<Result> {
   await requireCapability('payables.edit');
   const supabase = await createClient();
   const { data } = await supabase.from('integration_state').select('value').eq('key', NOT_DOUBLE_KEY).maybeSingle();
-  let ids: string[] = [];
+  let ids: string[];
   try {
     ids = data?.value ? JSON.parse(data.value) : [];
   } catch {

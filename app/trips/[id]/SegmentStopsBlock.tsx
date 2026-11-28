@@ -92,7 +92,7 @@ export default function SegmentStopsBlock({
             >
               <option value="">{t('addr.pickLocation')}</option>
               {(() => {
-                let filtered: Location[] = [];
+                let filtered: Location[];
                 if (stop.type === 'customs') {
                   filtered = customsLocations;
                 } else if (stop.type === 'load') {
