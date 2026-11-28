@@ -194,3 +194,34 @@
 .leaflet-container { font-family: inherit; }
 .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 10px 30px rgb(15 23 42 / 0.18); }
 .leaflet-popup-content { margin: 12px 14px; }
+
+/* Таблица → карточки на телефоне (кредиторка и др.): строка — карточка,
+   у ячеек с data-label подпись слева, значение справа. */
+@media (max-width: 767px) {
+  .rtable thead { display: none; }
+  .rtable, .rtable tbody, .rtable tr, .rtable td { display: block; width: 100%; }
+  .rtable tbody { border: 0 !important; }
+  .rtable tbody > tr {
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  .rtable tbody > tr > td { padding: 4px 0 !important; text-align: left !important; white-space: normal !important; border: 0; }
+  .rtable tbody > tr > td:empty { display: none; }
+  .rtable tbody > tr > td.rt-title { padding-bottom: 6px !important; border-bottom: 1px solid #f1f5f9; margin-bottom: 4px; }
+  .rtable tbody > tr > td[data-label] { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .rtable tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: #94a3b8;
+    padding-top: 2px;
+  }
+  .rtable tbody > tr > td[data-label] > * { text-align: right; }
+  .rtable tbody > tr > td:last-child:not(:empty) { padding-top: 8px !important; }
+}

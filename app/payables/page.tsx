@@ -192,7 +192,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
 
   const invoiceCells = (r: PayableRow) => (
     <>
-      <td className="py-2.5 pr-3">
+      <td className="py-2.5 pr-3 rt-title">
         <div className="font-medium text-slate-900">{r.seller_name ?? '—'}</div>
         <div className="text-xs text-slate-400">{r.seller_nip}</div>
       </td>
@@ -203,13 +203,13 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
         </div>
         <div className="text-xs text-slate-400">{r.issue_date ? formatDate(r.issue_date, locale) : ''}</div>
       </td>
-      <td className="py-2.5 pr-3 text-right tabular-nums whitespace-nowrap">
+      <td data-label={t('pay.amount')} className="py-2.5 pr-3 text-right tabular-nums whitespace-nowrap">
         {money(r.gross_amount, r.currency)}
         {r.net_amount != null && r.gross_amount != null && r.net_amount !== r.gross_amount && (
           <div className="text-xs text-slate-400">{t('pay.net')} {money(r.net_amount, r.currency)}</div>
         )}
       </td>
-      <td className="py-2.5 pr-3 whitespace-nowrap">{dueCell(r)}</td>
+      <td data-label={t('pay.due')} className="py-2.5 pr-3 whitespace-nowrap">{dueCell(r)}</td>
     </>
   );
 
@@ -297,7 +297,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
           <section className="card p-4 md:p-5 overflow-x-auto border-amber-300 bg-amber-50/40">
             <h2 className="font-bold text-slate-900 flex items-center gap-2"><Copy className="w-4 h-4 text-amber-600" />{t('payx.secDupes', { n: duplicates.length })}</h2>
             <p className="text-sm text-slate-600 mt-1 mb-3">{t('payx.dupesHint')}</p>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm rtable">
               <thead>{head}</thead>
               {duplicates.map((g, gi) => (
                 <tbody key={gi} className="divide-y divide-slate-100 border-b-2 border-amber-200">
@@ -306,7 +306,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
                     return (
                       <tr key={r.id} className="align-top">
                         {invoiceCells(r)}
-                        <td className="py-2.5 pr-3">
+                        <td data-label={t('pay.order')} className="py-2.5 pr-3">
                           {seg ? <Link href={`/trips/${seg.tripId}`} className="text-brand-600 hover:underline">№{carrierOrderNumber(seg)}</Link> : '—'}
                         </td>
                         <td className="py-2.5 text-right">{canEdit && r.source === 'manual' && <DeleteManualButton invoiceId={r.id} />}</td>
@@ -323,7 +323,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
           <section className="card p-4 md:p-5 overflow-x-auto">
             <h2 className="font-bold text-slate-900 mb-1">{t('pay.secUnmatched')}</h2>
             <p className="text-xs text-slate-500 mb-3">{t('pay.secUnmatchedHint')}</p>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm rtable">
               <thead>{head}</thead>
               <tbody className="divide-y divide-slate-100">
                 {sum.unmatched.map((r) => (
@@ -412,7 +412,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
                 {sum.toPay.length > 0 && (
           <section className="card p-4 md:p-5 overflow-x-auto">
             <h2 className="font-bold text-slate-900 mb-3">{t('pay.secToPay')}</h2>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm rtable">
               <thead>{head}</thead>
               <tbody className="divide-y divide-slate-100">
                 {sum.toPay.map((r) => {
@@ -420,7 +420,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
                   return (
                     <tr key={r.id} className="align-top">
                       {invoiceCells(r)}
-                      <td className="py-2.5 pr-3">
+                      <td data-label={t('pay.order')} className="py-2.5 pr-3">
                         {r.trip_id ? tripCell(r) : seg ? (
                           <span className="inline-flex items-center gap-1.5">
                             <Link href={`/trips/${seg.tripId}`} className="text-brand-600 hover:underline">№{carrierOrderNumber(seg)}</Link>
@@ -451,7 +451,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
             found.length === 0 ? (
               <p className="text-sm text-slate-500 mt-3">{t('payx5.findNone')}</p>
             ) : (
-              <table className="w-full text-sm mt-3">
+              <table className="w-full text-sm rtable mt-3">
                 <thead>{head}</thead>
                 <tbody className="divide-y divide-slate-100">
                   {found.map((r) => {
@@ -459,7 +459,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
                     return (
                       <tr key={r.id} className="align-top">
                         {invoiceCells(r)}
-                        <td className="py-2.5 pr-3">
+                        <td data-label={t('pay.order')} className="py-2.5 pr-3">
                           {r.trip_id ? tripCell(r) : seg ? (
                             <span className="inline-flex items-center gap-1.5">
                               <Link href={`/trips/${seg.tripId}`} className="text-brand-600 hover:underline">№{carrierOrderNumber(seg)}</Link>
@@ -482,7 +482,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
         {sum.paidRecent.length > 0 && (
           <details className="card p-4 md:p-5 overflow-x-auto">
             <summary className="font-bold text-slate-900 cursor-pointer">{t('pay.secPaid', { n: sum.paidRecent.length })}</summary>
-            <table className="w-full text-sm mt-3">
+            <table className="w-full text-sm rtable mt-3">
               <thead>{head}</thead>
               <tbody className="divide-y divide-slate-100">
                 {sum.paidRecent.map((r) => {
@@ -490,7 +490,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
                   return (
                     <tr key={r.id} className="align-top">
                       {invoiceCells(r)}
-                      <td className="py-2.5 pr-3">
+                      <td data-label={t('pay.order')} className="py-2.5 pr-3">
                         {r.trip_id ? tripCell(r) : seg ? (
                           <span className="inline-flex items-center gap-1.5">
                             <Link href={`/trips/${seg.tripId}`} className="text-brand-600 hover:underline">№{carrierOrderNumber(seg)}</Link>
