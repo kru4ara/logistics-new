@@ -194,3 +194,26 @@ describe('getOrderPeriodDate', () => {
     expect(getOrderPeriodDate(null)).toBeNull();
   });
 });
+
+describe('прибыльность водителей и прибыль на км', () => {
+  it('водитель заказа: рейсы, пробег, прибыль, €/км; экспедирование и без водителя не идут', () => {
+    const orders = [
+      { id: 'a', driver_id: 'd1', drivers: { first_name: 'Иван', last_name: 'Петров' }, revenue_eur: 2000, actual_km: 1000, truck_id: 'x', trucks: { registration_number: 'A1' } },
+      { id: 'b', driver_id: 'd1', drivers: [{ first_name: 'Иван', last_name: 'Петров' }], revenue_eur: 1000, actual_km: 0, truck_id: 'x', trucks: { registration_number: 'A1' } },
+      { id: 'c', driver_id: 'd2', drivers: { first_name: 'Олег', last_name: null }, revenue_eur: 500, actual_km: 100 },
+      { id: 'f', driver_id: 'd2', profit_mode: 'forwarding', revenue_eur: 9000, actual_km: 900 },
+      { id: 'n', driver_id: null, revenue_eur: 700, actual_km: 70 },
+    ];
+    const r = calculateProfitability({ orders, expensesByOrder: { a: 500, b: 100, c: 600 }, contractorByOrder: {} });
+    expect(r.driverRows.map((d) => d.name)).toEqual(['Иван Петров', 'Олег']);
+    const ivan = r.driverRows[0];
+    expect(ivan).toMatchObject({ count: 2, km: 1000, revenue: 3000, expenses: 600, profit: 2400, perKm: 2.4 });
+    expect(r.driverRows[1]).toMatchObject({ profit: -100, perKm: -1 });
+    expect(r.truckRows[0].perKm).toBeCloseTo(2.4);
+  });
+
+  it('без пробега — €/км пусто, а не деление на ноль', () => {
+    const r = calculateProfitability({ orders: [{ id: 'a', driver_id: 'd', drivers: null, revenue_eur: 100, actual_km: null }], expensesByOrder: {}, contractorByOrder: {} });
+    expect(r.driverRows[0]).toMatchObject({ name: '—', perKm: null });
+  });
+});

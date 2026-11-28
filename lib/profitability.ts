@@ -18,7 +18,21 @@ export type TruckRow = {
   expenses: number;
   profit: number;
   margin: number;
+  /** прибыль на км; null — пробег не заполнен */
+  perKm: number | null;
 };
+
+export type DriverRow = Omit<TruckRow, 'registration'> & { name: string };
+
+/** Имя водителя из связи drivers!driver_id. */
+export function pickDriver(rel: unknown): string {
+  const r = Array.isArray(rel) ? rel[0] : rel;
+  if (!r || typeof r !== 'object') return '';
+  const d = r as { first_name?: string | null; last_name?: string | null };
+  return `${d.first_name ?? ''} ${d.last_name ?? ''}`.trim();
+}
+
+const perKmOf = (profit: number, km: number): number | null => (km > 0 ? profit / km : null);
 
 export function pickName(rel: unknown): string {
   if (!rel) return '';
@@ -70,6 +84,7 @@ export function calculateProfitability({
 }): {
   clientRows: ClientRow[];
   truckRows: TruckRow[];
+  driverRows: DriverRow[];
   totalRevenue: number;
   totalExpenses: number;
   totalProfit: number;
@@ -154,14 +169,33 @@ export function calculateProfitability({
   const truckRows: TruckRow[] = Object.values(byTruck).map((t) => {
     const profit = t.revenue - t.expenses;
     const margin = t.revenue > 0 ? (profit / t.revenue) * 100 : 0;
-    return { ...t, profit, margin };
+    return { ...t, profit, margin, perKm: perKmOf(profit, t.km) };
   });
   truckRows.sort((a, b) => b.profit - a.profit);
+
+  // Водители — по водителю заказа, как машины: только собственные перевозки.
+  const byDriver: Record<string, { id: string; name: string; count: number; km: number; revenue: number; expenses: number }> = {};
+  for (const o of orders || []) {
+    if (o?.profit_mode === 'forwarding') continue;
+    const driverId = (o as any).driver_id;
+    if (!driverId) continue;
+    const d = (byDriver[driverId] ??= { id: driverId, name: pickDriver((o as any).drivers) || '—', count: 0, km: 0, revenue: 0, expenses: 0 });
+    d.count += 1;
+    d.km += toNum((o as any).actual_km);
+    d.revenue += toNum((o as any).revenue_eur);
+    d.expenses += toNum(expensesByOrder[(o as any).id]);
+  }
+  const driverRows: DriverRow[] = Object.values(byDriver).map((d) => {
+    const profit = d.revenue - d.expenses;
+    const margin = d.revenue > 0 ? (profit / d.revenue) * 100 : 0;
+    return { ...d, profit, margin, perKm: perKmOf(profit, d.km) };
+  });
+  driverRows.sort((a, b) => b.profit - a.profit);
 
   const totalRevenue = clientRows.reduce((s, r) => s + r.revenue, 0);
   const totalExpenses = clientRows.reduce((s, r) => s + r.expenses, 0);
   const totalProfit = totalRevenue - totalExpenses;
   const totalMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
 
-  return { clientRows, truckRows, totalRevenue, totalExpenses, totalProfit, totalMargin };
+  return { clientRows, truckRows, driverRows, totalRevenue, totalExpenses, totalProfit, totalMargin };
 }
