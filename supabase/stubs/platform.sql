@@ -30,9 +30,9 @@ create table if not exists storage.objects (
 );
 alter table storage.objects enable row level security;
 
--- Ручные бэкап-таблицы, которые есть только на проде (в базовую схему
--- не входят). Тест проверяет, что миграция 011 закрывает их от anon и
--- authenticated, поэтому создаём их здесь — колонки, нужные тесту.
+-- Ручные бэкап-таблицы, которые были только на проде (в базовую схему
+-- не входят): миграция 011 их закрывала, 053 удаляет. Создаём здесь, чтобы
+-- обе миграции прогонялись на тех же таблицах, что и на проде.
 create table if not exists public.bak_trips_20261031 (
   id uuid primary key,
   trip_number text,
@@ -42,8 +42,6 @@ create table if not exists public.bak_forwarding_orders_20261031 (
   id uuid primary key,
   order_number integer
 );
--- Как Supabase по умолчанию: новые таблицы доступны anon/authenticated,
--- пока их явно не закрыли.
 grant all on public.bak_trips_20261031, public.bak_forwarding_orders_20261031 to anon, authenticated;
 
 -- Права по умолчанию, как в Supabase: всё новое в public сразу доступно
