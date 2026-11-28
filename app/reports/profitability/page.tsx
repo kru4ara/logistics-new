@@ -6,7 +6,10 @@ import {
   Coins,
   Handshake,
   Truck,
+  UserRound,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { T } from '../../../lib/i18n/translate';
 import { createClient } from '../../../lib/supabase/admin';
 import { calculateProfitability, toNum, getOrderPeriodDate } from '../../../lib/profitability';
 import { isStatsCompleted } from '../../../lib/statistics';
@@ -58,8 +61,10 @@ export default async function ProfitabilityPage({
     .select(`
       id, client_id, truck_id, revenue_eur, actual_km, start_date,
       end_date, load_date, unload_date, profit_mode, status,
+      driver_id,
       clients(name),
-      trucks!truck_id(registration_number)
+      trucks!truck_id(registration_number),
+      drivers!driver_id(first_name, last_name)
     `));
 
   // Только завершённые заказы: в пути и без даты выгрузки в прибыльность не идут.
@@ -103,6 +108,7 @@ export default async function ProfitabilityPage({
   const {
     clientRows,
     truckRows,
+    driverRows,
     totalRevenue,
     totalExpenses,
     totalProfit,
@@ -308,108 +314,127 @@ export default async function ProfitabilityPage({
           )}
         </div>
 
-        {/* ПРИБЫЛЬНОСТЬ МАШИН */}
-        <div>
-          <h2 className="text-base md:text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
-            <Truck className="w-5 h-5 text-brand-600" />
-            {tr('rep.pfTrucks')}
-          </h2>
-
-          {truckRows.length === 0 ? (
-            <div className="card p-10 md:p-14 text-center animate-fade-in">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-brand-50 flex items-center justify-center">
-                <Truck className="w-8 h-8 text-brand-600" strokeWidth={1.5} />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-1">
-                {tr('rep.pfNoData')}
-              </h3>
-              <p className="text-sm text-slate-500 max-w-sm mx-auto">
-                {tr('rep.pfNoTrucks')}
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Mobile */}
-              <div className="md:hidden space-y-2">
-                {truckRows.map((t) => (
-                  <div key={t.id} className="card p-3">
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-slate-800 text-sm">
-                          {t.registration}
-                        </div>
-                        <div className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                          {t.count}{' '}{tr('rep.tripsDot')}{' '}{fmt(t.km)}{' '}{tr('units.km')}
-                        </div>
-                      </div>
-                      <span className={`shrink-0 font-bold text-sm whitespace-nowrap tabular-nums ${t.profit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {fmt(t.profit)} €
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-slate-100">
-                      <div>
-                        <div className="text-slate-400">{tr('trips.freight')}</div>
-                        <div className="font-semibold text-green-600 tabular-nums">{fmt(t.revenue)}</div>
-                      </div>
-                      <div>
-                        <div className="text-slate-400">{tr('trips.expenses')}</div>
-                        <div className="font-semibold text-red-500 tabular-nums">{fmt(t.expenses)}</div>
-                      </div>
-                      <div>
-                        <div className="text-slate-400">{tr('stat.marginC')}</div>
-                        <div className={`font-semibold tabular-nums ${t.margin >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                          {fmtPct(t.margin)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Desktop */}
-              <div className="hidden md:block card overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="bg-slate-50/50 border-b border-slate-100">
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{tr('trips.filterTractor')}</th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{tr('drv.trips')}</th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{tr('rep.mileageKm')}</th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{tr('trips.freight')}</th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{tr('trips.expenses')}</th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{tr('trips.profit')}</th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">{tr('stat.marginC')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {truckRows.map((t) => (
-                        <tr key={t.id} className="border-b border-slate-50 hover:bg-brand-50/30 transition-colors">
-                          <td className="px-4 py-3 text-sm font-medium text-slate-800">{t.registration}</td>
-                          <td className="px-4 py-3 text-right text-sm text-slate-600 tabular-nums">{t.count}</td>
-                          <td className="px-4 py-3 text-right text-sm text-slate-600 whitespace-nowrap tabular-nums">{fmt(t.km)}</td>
-                          <td className="px-4 py-3 text-right text-sm font-semibold text-green-600 whitespace-nowrap tabular-nums">
-                            {fmt(t.revenue)} €
-                          </td>
-                          <td className="px-4 py-3 text-right text-sm font-semibold text-red-500 whitespace-nowrap tabular-nums">
-                            {fmt(t.expenses)} €
-                          </td>
-                          <td className={`px-4 py-3 text-right text-sm font-bold whitespace-nowrap tabular-nums ${t.profit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                            {fmt(t.profit)} €
-                          </td>
-                          <td className={`px-4 py-3 text-right text-sm font-semibold whitespace-nowrap tabular-nums ${t.margin >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                            {fmtPct(t.margin)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        {/* ПРИБЫЛЬНОСТЬ МАШИН И ВОДИТЕЛЕЙ — фрахт минус расходы рейса */}
+        <UnitProfit
+          tr={tr}
+          icon={<Truck className="w-5 h-5 text-brand-600" />}
+          emptyIcon={<Truck className="w-8 h-8 text-brand-600" strokeWidth={1.5} />}
+          title={tr('rep.pfTrucks')}
+          empty={tr('rep.pfNoTrucks')}
+          nameHeader={tr('trips.filterTractor')}
+          rows={truckRows.map((r) => ({ ...r, name: r.registration }))}
+        />
+        <UnitProfit
+          tr={tr}
+          icon={<UserRound className="w-5 h-5 text-brand-600" />}
+          emptyIcon={<UserRound className="w-8 h-8 text-brand-600" strokeWidth={1.5} />}
+          title={tr('rep.pfDrivers')}
+          empty={tr('rep.pfNoDrivers')}
+          nameHeader={tr('trips.filterDriver')}
+          rows={driverRows.map((r) => ({ ...r, href: `/drivers/${r.id}` }))}
+        />
+        <p className="text-xs text-slate-400 -mt-2">{tr('rep.pfUnitNote')}</p>
 
       </div>
     </main>
+  );
+}
+
+type UnitRow = { id: string; name: string; href?: string; count: number; km: number; revenue: number; expenses: number; profit: number; margin: number; perKm: number | null };
+
+const th = 'px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide';
+const signed = (n: number) => (n >= 0 ? 'text-emerald-600' : 'text-red-500');
+
+function UnitProfit({ tr, icon, emptyIcon, title, empty, nameHeader, rows }: {
+  tr: T; icon: ReactNode; emptyIcon: ReactNode; title: string; empty: string; nameHeader: string; rows: UnitRow[];
+}) {
+  const perKm = (v: number | null) => (v == null ? '—' : `${fmt(v, 2)} €`);
+  const name = (r: UnitRow) =>
+    r.href ? <Link href={r.href} className="hover:text-brand-600 hover:underline">{r.name}</Link> : r.name;
+  return (
+    <div>
+      <h2 className="text-base md:text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
+        {icon}
+        {title}
+      </h2>
+      {rows.length === 0 ? (
+        <div className="card p-10 md:p-14 text-center animate-fade-in">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-brand-50 flex items-center justify-center">{emptyIcon}</div>
+          <h3 className="text-lg font-bold text-slate-900 mb-1">{tr('rep.pfNoData')}</h3>
+          <p className="text-sm text-slate-500 max-w-sm mx-auto">{empty}</p>
+        </div>
+      ) : (
+        <>
+          {/* Mobile */}
+          <div className="md:hidden space-y-2">
+            {rows.map((r) => (
+              <div key={r.id} className="card p-3">
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-800 text-sm">{name(r)}</div>
+                    <div className="text-xs text-slate-400 mt-0.5 tabular-nums">
+                      {r.count} {tr('rep.tripsDot')} {fmt(r.km)} {tr('units.km')}
+                    </div>
+                  </div>
+                  <span className={`shrink-0 font-bold text-sm whitespace-nowrap tabular-nums ${signed(r.profit)}`}>{fmt(r.profit)} €</span>
+                </div>
+                <div className="grid grid-cols-4 gap-2 text-xs pt-2 border-t border-slate-100">
+                  <div>
+                    <div className="text-slate-400">{tr('trips.freight')}</div>
+                    <div className="font-semibold text-green-600 tabular-nums">{fmt(r.revenue)}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">{tr('trips.expenses')}</div>
+                    <div className="font-semibold text-red-500 tabular-nums">{fmt(r.expenses)}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">{tr('stat.marginC')}</div>
+                    <div className={`font-semibold tabular-nums ${signed(r.margin)}`}>{fmtPct(r.margin)}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">{tr('rep.perKm')}</div>
+                    <div className={`font-semibold tabular-nums ${r.perKm == null ? 'text-slate-400' : signed(r.perKm)}`}>{perKm(r.perKm)}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop */}
+          <div className="hidden md:block card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="bg-slate-50/50 border-b border-slate-100">
+                    <th className={`text-left ${th}`}>{nameHeader}</th>
+                    <th className={`text-right ${th}`}>{tr('drv.trips')}</th>
+                    <th className={`text-right ${th}`}>{tr('rep.mileageKm')}</th>
+                    <th className={`text-right ${th}`}>{tr('trips.freight')}</th>
+                    <th className={`text-right ${th}`}>{tr('trips.expenses')}</th>
+                    <th className={`text-right ${th}`}>{tr('trips.profit')}</th>
+                    <th className={`text-right ${th}`}>{tr('stat.marginC')}</th>
+                    <th className={`text-right ${th}`}>{tr('rep.perKm')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className="border-b border-slate-50 hover:bg-brand-50/30 transition-colors">
+                      <td className="px-4 py-3 text-sm font-medium text-slate-800">{name(r)}</td>
+                      <td className="px-4 py-3 text-right text-sm text-slate-600 tabular-nums">{r.count}</td>
+                      <td className="px-4 py-3 text-right text-sm text-slate-600 whitespace-nowrap tabular-nums">{fmt(r.km)}</td>
+                      <td className="px-4 py-3 text-right text-sm font-semibold text-green-600 whitespace-nowrap tabular-nums">{fmt(r.revenue)} €</td>
+                      <td className="px-4 py-3 text-right text-sm font-semibold text-red-500 whitespace-nowrap tabular-nums">{fmt(r.expenses)} €</td>
+                      <td className={`px-4 py-3 text-right text-sm font-bold whitespace-nowrap tabular-nums ${signed(r.profit)}`}>{fmt(r.profit)} €</td>
+                      <td className={`px-4 py-3 text-right text-sm font-semibold whitespace-nowrap tabular-nums ${signed(r.margin)}`}>{fmtPct(r.margin)}</td>
+                      <td className={`px-4 py-3 text-right text-sm font-semibold whitespace-nowrap tabular-nums ${r.perKm == null ? 'text-slate-400' : signed(r.perKm)}`}>{perKm(r.perKm)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
