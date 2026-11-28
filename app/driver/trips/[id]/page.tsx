@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import {
+  Layers,
   ArrowLeft,
   Route as RouteIcon,
   Rocket,
@@ -149,6 +150,36 @@ export default async function DriverTripDetailPage({ params }: { params: Promise
   // Бакет закрытый: ссылки на файлы — временные, только для документов,
   // которые этот пользователь уже смог прочитать (lib/storage-urls.ts).
   const documents = await withSignedUrls(documentRows || []);
+
+  // Сборный рейс (048, 054): водитель ведущего заказа грузит CMR каждого клиента группы.
+  type GroupMember = { id: string; trip_number: number | string | null; client: string; cargo: string; hasCmr: boolean };
+  let groupMembers: GroupMember[] = [];
+  if ((trip as any).group_id === tripId) {
+    const { data: mem } = await supabase
+      .from('trips')
+      .select('id, trip_number, clients(name)')
+      .eq('group_id', tripId)
+      .neq('id', tripId)
+      .order('trip_number');
+    const ids = (mem || []).map((m: any) => m.id as string);
+    if (ids.length) {
+      const [{ data: memCargo }, { data: memDocs }] = await Promise.all([
+        supabase.from('trip_cargo').select('trip_id, label, position').in('trip_id', ids).order('position'),
+        supabase.from('trip_documents').select('trip_id').eq('document_type', 'cmr').in('trip_id', ids),
+      ]);
+      const withCmr = new Set((memDocs || []).map((d: any) => d.trip_id));
+      groupMembers = (mem || []).map((m: any) => {
+        const c = Array.isArray(m.clients) ? m.clients[0] : m.clients;
+        return {
+          id: m.id,
+          trip_number: m.trip_number,
+          client: c?.name || '—',
+          cargo: (memCargo || []).filter((x: any) => x.trip_id === m.id).map((x: any) => x.label).filter(Boolean).join(', '),
+          hasCmr: withCmr.has(m.id),
+        };
+      });
+    }
+  }
 
   const { data: segmentsRaw } = await supabase
     .from('trip_segments')
@@ -515,6 +546,33 @@ export default async function DriverTripDetailPage({ params }: { params: Promise
           </p>
           <FileUpload tripId={tripId} />
         </div>
+
+        {/* Сборный рейс: CMR по каждому клиенту */}
+        {groupMembers.length > 0 && (
+          <div className="card p-5 space-y-4 border-l-4 border-indigo-400">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-indigo-500" strokeWidth={2} />
+                {t('drvApp.groupTitle')}
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">{t('drvApp.groupHint')}</p>
+            </div>
+            {groupMembers.map((m) => (
+              <div key={m.id} className="rounded-xl border border-slate-200 p-3 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900">№{m.trip_number ?? '—'} · {m.client}</div>
+                    {m.cargo && <div className="text-sm text-slate-500 truncate">{m.cargo}</div>}
+                  </div>
+                  <span className={`shrink-0 text-xs font-semibold rounded-full px-2 py-0.5 ${m.hasCmr ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                    {m.hasCmr ? t('drvApp.groupCmrOk') : t('drvApp.groupCmrMissing')}
+                  </span>
+                </div>
+                <FileUpload tripId={m.id} />
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Загруженные документы */}
         <div className="card p-5">

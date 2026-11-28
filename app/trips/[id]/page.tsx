@@ -338,6 +338,10 @@ export default async function TripDetailPage({
       : { data: [] as any[] };
     const byTrip: Record<string, number> = {};
     (gExp || []).forEach((e: any) => { byTrip[e.trip_id] = (byTrip[e.trip_id] || 0) + Number(e.amount_eur || 0); });
+    const { data: gCmr } = ids.length
+      ? await scoped.from('trip_documents').select('trip_id').eq('document_type', 'cmr').in('trip_id', ids)
+      : { data: [] as any[] };
+    const withCmr = new Set((gCmr || []).map((d: any) => d.trip_id));
     groupOrders = (rows || []).map((r: any) => ({
       id: r.id,
       trip_number: r.trip_number,
@@ -345,6 +349,7 @@ export default async function TripDetailPage({
       revenue: Number(r.revenue_eur || 0),
       invoice_number: r.invoice_number ?? null,
       paid: Boolean(r.paid_at) || r.status === 'paid',
+      cmr: withCmr.has(r.id),
     }));
     groupEcon = groupEconomics(rows || [], byTrip);
   }

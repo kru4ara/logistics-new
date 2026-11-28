@@ -868,3 +868,34 @@ begin
   raise notice 'ok: schema_migrations закрыт от anon и authenticated';
 end;
 $$;
+
+-- ============================================================
+-- СБОРНЫЙ РЕЙС (054): водитель ведущего заказа видит заказы группы
+-- ============================================================
+-- Ведущий G-L — водитель А целиком; заказ G-M другого клиента в той же
+-- машине (group_id = G-L) без водителя и участков. Водитель А видит G-M и
+-- его груз (чтобы загрузить CMR клиента), водитель Б — нет.
+reset role;
+insert into public.trips (id, trip_number, driver_id, client_id, status) values
+  ('a0a0a0a0-0000-4000-8000-000000000001', 9001, 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'active'),
+  ('a0a0a0a0-0000-4000-8000-000000000002', 9002, null, 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'active');
+update public.trips set group_id = 'a0a0a0a0-0000-4000-8000-000000000001'
+  where id in ('a0a0a0a0-0000-4000-8000-000000000001', 'a0a0a0a0-0000-4000-8000-000000000002');
+insert into public.trip_cargo (id, trip_id, client_id, position, label) values
+  ('a0a0a0a0-0000-4000-8000-000000000003', 'a0a0a0a0-0000-4000-8000-000000000002', 'ffffffff-ffff-ffff-ffff-ffffffffffff', 1, 'Груз G-M');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select public.assert_count('group: driver A sees member order', 1,
+  $q$select count(*) from public.trips where id = 'a0a0a0a0-0000-4000-8000-000000000002'$q$);
+select public.assert_count('group: driver A sees member cargo', 1,
+  $q$select count(*) from public.trip_cargo where trip_id = 'a0a0a0a0-0000-4000-8000-000000000002'$q$);
+
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+select public.assert_count('group: driver B does not see member order', 0,
+  $q$select count(*) from public.trips where id in ('a0a0a0a0-0000-4000-8000-000000000001', 'a0a0a0a0-0000-4000-8000-000000000002')$q$);
+
+reset role;
+delete from public.trip_cargo where id = 'a0a0a0a0-0000-4000-8000-000000000003';
+update public.trips set group_id = null where id in ('a0a0a0a0-0000-4000-8000-000000000001', 'a0a0a0a0-0000-4000-8000-000000000002');
+delete from public.trips where id in ('a0a0a0a0-0000-4000-8000-000000000001', 'a0a0a0a0-0000-4000-8000-000000000002');
