@@ -11,6 +11,8 @@ export type GroupOrder = {
   revenue: number;
   invoice_number: string | null;
   paid: boolean;
+  /** загружена ли CMR заказа */
+  cmr: boolean;
 };
 
 const eur = (n: number) => `${formatEur(n)}`;
@@ -85,6 +87,9 @@ export default async function TripGroup({
                 <span className="truncate text-slate-600 min-w-0 flex-1">
                   {o.client || '—'}
                   {o.id === tripId && <span className="ml-1 text-xs text-slate-400">({t('group.thisOrder')})</span>}
+                </span>
+                <span className={`text-xs rounded px-1.5 py-0.5 shrink-0 ${o.cmr ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+                  {o.cmr ? t('group.cmr') : t('group.noCmr')}
                 </span>
                 <span className="tabular-nums text-slate-900 shrink-0">{eur(o.revenue)}</span>
                 <span

@@ -158,6 +158,8 @@ export async function finishDocumentUpload(tripId: string, documentType: string,
     if (!done.ok) return { success: false, message: done.message };
     revalidatePath(`/driver/trips/${tripId}`);
     revalidatePath(`/trips/${tripId}`);
+    // CMR заказа сборного рейса грузят со страницы ведущего — обновить и её.
+    revalidatePath('/driver/trips/[id]', 'page');
     return { success: true, message: t('drvApp.docUploaded') };
   } catch (error) {
     console.error('[finishDocumentUpload] Unexpected error:', error);
