@@ -291,6 +291,7 @@ export const PATH_CAPABILITIES: PathRule[] = [
   { prefix: '/api/update-rates', capability: 'rates.manage' },
   { prefix: '/api/check-duplicates', capability: 'trips.viewAll' },
   { prefix: '/api/trips', capability: 'trips.viewAll', writeCapability: 'trips.editAny' },
+  { prefix: '/api/drivers', capability: 'drivers.edit' },
 ];
 
 /**

@@ -30,6 +30,8 @@ export async function syncReminders(
       .single();
 
     if (!driver) return;
+    // Уволенный водитель: напоминания о его документах больше не нужны.
+    if (driver.dismissed_at) return;
 
     const name = `${driver.first_name} ${driver.last_name}`;
 

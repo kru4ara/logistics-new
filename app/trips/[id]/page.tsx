@@ -173,10 +173,11 @@ export default async function TripDetailPage({
     .eq('type', 'trailer')
     .order('registration_number');
 
-  const { data: driversList } = await supabase
+  const { data: driversAll } = await supabase
     .from('drivers')
-    .select('id, first_name, last_name')
+    .select('*')
     .order('last_name');
+
 
   // ГРУЗЫ
   const { data: cargoRaw } = await scoped
@@ -290,6 +291,14 @@ export default async function TripDetailPage({
   });
 
   const routeMap = buildRouteMap((segmentsRaw || []) as SegmentRouteRow[]);
+
+  // Уволенных водителей не предлагаем, кроме уже назначенных на этот заказ.
+  const assignedDriverIds = new Set<string>(
+    [trip.driver_id, ...(segmentsRaw || []).map((s: any) => s.driver_id)].filter(Boolean),
+  );
+  const driversList = (driversAll || [])
+    .filter((d: any) => !d.dismissed_at || assignedDriverIds.has(d.id))
+    .map((d: any) => ({ id: d.id as string, first_name: d.first_name as string, last_name: d.last_name as string }));
   const computedRoute = routeMap.get(tripId)?.route ?? '—';
 
   // Расчёты

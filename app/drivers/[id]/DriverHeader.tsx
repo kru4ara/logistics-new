@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Pencil, User as UserIcon, Phone, Truck, Container } from 'lucide-react';
+import { Pencil, User as UserIcon, Phone, Truck, Container, Download, UserX } from 'lucide-react';
 import DriverPassportUpload from '../../components/DriverPassportUpload';
 import { getT } from '../../../lib/i18n/server';
 import { formatDate } from '../../../lib/i18n/format';
@@ -66,15 +66,36 @@ export default async function DriverHeader({
                   {t('drvCard.birth', { date: formatDate(driver.date_of_birth, locale) })}
                 </div>
               )}
+              {driver.dismissed_at && (
+                <div className="mt-2 inline-flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">
+                    <UserX className="w-3.5 h-3.5" strokeWidth={2} />
+                    {t('drv.dismissedOn', { date: formatDate(driver.dismissed_at, locale) })}
+                  </span>
+                  {driver.personal_data_purged_at && (
+                    <span className="text-slate-400">{t('drv.purgedOn', { date: formatDate(driver.personal_data_purged_at, locale) })}</span>
+                  )}
+                </div>
+              )}
             </div>
 
-            <Link
-              href={`/drivers/${driverId}/edit`}
-              className="btn btn-primary w-full sm:w-auto text-sm md:text-base shrink-0"
-            >
-              <Pencil className="w-4 h-4" strokeWidth={2} />
-              {t('trip.edit')}
-            </Link>
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
+              <a
+                href={`/api/drivers/${driverId}/export`}
+                className="btn btn-secondary text-sm md:text-base"
+                title={t('drv.exportHint')}
+              >
+                <Download className="w-4 h-4" strokeWidth={2} />
+                {t('drv.exportData')}
+              </a>
+              <Link
+                href={`/drivers/${driverId}/edit`}
+                className="btn btn-primary text-sm md:text-base"
+              >
+                <Pencil className="w-4 h-4" strokeWidth={2} />
+                {t('trip.edit')}
+              </Link>
+            </div>
           </div>
 
           {/* Телефоны */}
