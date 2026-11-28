@@ -50,7 +50,7 @@ export function UploadStatements() {
       }}>
       <div className="flex flex-wrap items-center gap-2">
         <label className="btn btn-secondary text-sm cursor-pointer">
-          <input type="file" name="files" accept="application/pdf,.pdf" multiple className="sr-only" onChange={(e) => setCount(e.target.files?.length ?? 0)} />
+          <input type="file" name="files" accept="application/pdf,.pdf,.sta,.mt940,.940,.txt,.exp" multiple className="sr-only" onChange={(e) => setCount(e.target.files?.length ?? 0)} />
           {count ? t('bank.filesChosen', { n: count }) : t('bank.chooseFiles')}
         </label>
         <button type="submit" disabled={isPending || !count} className="btn btn-primary text-sm disabled:opacity-50">

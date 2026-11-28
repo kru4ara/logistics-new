@@ -1,6 +1,7 @@
 import 'server-only';
 import type { createClient } from '../supabase/admin';
-import { parsePkoStatement, type ParseError } from './pko-rules';
+import { parsePkoStatement, type ParseError, type ParsedStatement } from './pko-rules';
+import { decodeMt940, looksLikeMt940, parseMt940, type Mt940Error } from './mt940-rules';
 import { classifyTx, defaultOverhead, matchPurchases, matchTrips, allocatePayment, type TxKind, type PurchaseRef, type TripRef, type Allocation } from './match-rules';
 import { fetchAll } from '../fetch-all';
 import { loadPurchaseRefs, loadTripRefs } from './refs';
@@ -182,18 +183,33 @@ export async function redistributeIncoming(
 
 export type ImportResult =
   | { ok: true; statementId: string; total: number; auto: number; toReview: number; period: string; account: string }
-  | { ok: false; error: ParseError | 'exists' | 'db'; message?: string };
+  | { ok: false; error: ParseError | Mt940Error | 'exists' | 'db'; message?: string };
 
-/** Загрузить выписку: разобрать, сохранить операции с подсказками, точные совпадения — применить. */
+export type StatementFormat = 'pdf' | 'mt940';
+
+/** Формат файла выписки по имени и содержимому; null — не выписка. */
+export function statementFormat(fileName: string, bytes: Uint8Array): StatementFormat | null {
+  if (/\.pdf$/i.test(fileName)) return 'pdf';
+  if (/\.(sta|mt940|940|txt|exp)$/i.test(fileName) && looksLikeMt940(decodeMt940(bytes.slice(0, 4096)))) return 'mt940';
+  return null;
+}
+
+/** Строки PDF (PKO) или текст MT940 → выписки; у MT940 в одном файле может быть несколько счетов. */
+export function parseStatements(
+  input: { format: 'pdf'; lines: string[] } | { format: 'mt940'; bytes: Uint8Array },
+): { ok: true; statements: ParsedStatement[] } | { ok: false; error: ParseError | Mt940Error } {
+  if (input.format === 'mt940') return parseMt940(decodeMt940(input.bytes));
+  const r = parsePkoStatement(input.lines);
+  return r.ok ? { ok: true, statements: [r.statement] } : r;
+}
+
+/** Сохранить выписку: операции с подсказками, точные совпадения — применить. */
 export async function importStatement(
   supabase: Supabase,
-  lines: string[],
+  s: ParsedStatement,
   fileName: string,
   userId: string | null,
 ): Promise<ImportResult> {
-  const parsed = parsePkoStatement(lines);
-  if (!parsed.ok) return { ok: false, error: parsed.error };
-  const s = parsed.statement;
 
   const { data: st, error } = await supabase
     .from('bank_statements')

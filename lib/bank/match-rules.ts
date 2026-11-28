@@ -23,8 +23,8 @@ export function classifyTx(tx: TxLike, ownAccounts: string[]): TxKind {
   if (has(tx.type, /OPERACJĄ SKARBOWĄ/) || has(tx.description, /^FX\d+ [A-Z]{3}\/[A-Z]{3}/)) return 'internal';
   if (has(tx.type, /PROW\.|PROWIZJA|OPŁATA/)) return 'fee';
   if (has(tx.type, /NZUS|US VAT|US PIT/) || has(tx.counterparty, /ZAKŁAD UBEZPIECZEŃ SPOŁECZNYCH|URZĄD SKARBOWY/)) return 'tax';
-  if (has(tx.type, /^WYPŁATA/)) return 'cash';
-  if (has(tx.type, /ZAKUP PRZY UŻYCIU KARTY/)) return 'card';
+  if (has(tx.type, /^WYPŁATA|WYPŁATA GOTÓWKI|BANKOMAT/)) return 'cash';
+  if (has(tx.type, /ZAKUP PRZY UŻYCIU KARTY|TRANSAKCJA KART|ZAKUP KART|PŁATNOŚĆ KART|OPERACJA KART/)) return 'card';
   if (tx.amount > 0) return has(tx.counterparty, /\S/) ? 'client' : 'other_in';
   if (has(tx.title, /ZWROT KOSZT|WZROT/i)) return 'cash';
   if (has(tx.title, /FAKTUR|\bFV\b|\bF\/|\bFA\/|\bFS\b|\bDEW\/|\d{6,}/i)) return 'supplier';

@@ -8,7 +8,7 @@ import { logAudit } from '../../lib/audit';
 import { getT } from '../../lib/i18n/server';
 import type { MessageKey } from '../../lib/i18n/translate';
 import { pdfLines } from '../../lib/bank/pdf-text';
-import { importStatement, rematchPending, autoDecision, redistributeIncoming } from '../../lib/bank/import';
+import { importStatement, parseStatements, statementFormat, rematchPending, autoDecision, redistributeIncoming } from '../../lib/bank/import';
 import { applyDecision, undoDecision, type Decision } from '../../lib/bank/apply';
 
 type Result = { ok: boolean; message?: string };
@@ -34,30 +34,41 @@ export async function uploadStatements(formData: FormData): Promise<Result> {
   const { userId } = await getSessionContext();
   const lines: string[] = [];
   for (const f of files) {
-    if (f.size > MAX_BYTES || !/\.pdf$/i.test(f.name)) {
+    const bytes = f.size <= MAX_BYTES ? new Uint8Array(await f.arrayBuffer()) : null;
+    const format = bytes ? statementFormat(f.name, bytes) : null;
+    if (!bytes || !format) {
       lines.push(t('bank.errFile', { name: f.name }));
       continue;
     }
-    let text: string[];
+    // PDF — только PKO BP; MT940 — любой польский банк (lib/bank/mt940-rules.ts).
+    let parsed: ReturnType<typeof parseStatements>;
     try {
-      text = await pdfLines(new Uint8Array(await f.arrayBuffer()));
+      parsed = format === 'pdf'
+        ? parseStatements({ format, lines: await pdfLines(bytes) })
+        : parseStatements({ format, bytes });
     } catch {
       lines.push(t('bank.errFile', { name: f.name }));
       continue;
     }
-    const r = await importStatement(supabase, text, f.name, userId ?? null);
-    if (!r.ok) {
-      lines.push(t(`bank.err_${r.error}` as MessageKey, { name: f.name, msg: r.message ?? '' }));
+    if (!parsed.ok) {
+      lines.push(t(`bank.err_${parsed.error}` as MessageKey, { name: f.name, msg: '' }));
       continue;
     }
-    lines.push(t('bank.imported', { name: f.name, total: r.total, auto: r.auto, review: r.toReview }));
-    await logAudit({
-      entity_type: 'bank_statement',
-      entity_id: r.statementId,
-      action: 'create',
-      changes: {},
-      summary: `Выписка ${r.account} за ${r.period}: операций ${r.total}, сопоставлено сразу ${r.auto}`,
-    });
+    for (const s of parsed.statements) {
+      const r = await importStatement(supabase, s, f.name, userId ?? null);
+      if (!r.ok) {
+        lines.push(t(`bank.err_${r.error}` as MessageKey, { name: f.name, msg: r.message ?? '' }));
+        continue;
+      }
+      lines.push(t('bank.imported', { name: f.name, total: r.total, auto: r.auto, review: r.toReview }));
+      await logAudit({
+        entity_type: 'bank_statement',
+        entity_id: r.statementId,
+        action: 'create',
+        changes: {},
+        summary: `Выписка ${r.account} за ${r.period}: операций ${r.total}, сопоставлено сразу ${r.auto}`,
+      });
+    }
   }
   refresh();
   return { ok: true, message: lines.join('\n') };
