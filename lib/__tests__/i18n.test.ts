@@ -219,6 +219,7 @@ const TRANSLATED_FILES = [
   'app/error.tsx',
   'app/logisat/LogisatTestForm.tsx',
   'app/logisat/page.tsx',
+  'app/map/MapExplorer.tsx',
   'app/map/MapView.tsx',
   'app/map/MapViewWrapper.tsx',
   'app/map/page.tsx',

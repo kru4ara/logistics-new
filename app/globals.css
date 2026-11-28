@@ -178,3 +178,19 @@
     background-color: rgb(148 163 184);
   }
 }
+
+/* Карта рейсов (app/map): подпись номера у выбранной точки и карточка рейса */
+.leaflet-tooltip.map-num-label {
+  background: #0f172a;
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-weight: 700;
+  font-size: 12px;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.25);
+}
+.leaflet-tooltip.map-num-label::before { display: none; }
+.leaflet-container { font-family: inherit; }
+.leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: 0 10px 30px rgb(15 23 42 / 0.18); }
+.leaflet-popup-content { margin: 12px 14px; }

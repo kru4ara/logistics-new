@@ -1,257 +1,237 @@
 'use client';
 
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
-import MarkerClusterGroup from 'react-leaflet-cluster';
+import { useEffect, useMemo, useRef } from 'react';
+import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { MapPin } from 'lucide-react';
-import { useT } from '../components/I18nProvider';
-import { INTL_LOCALE } from '../../lib/i18n/config';
-import { tripStatusKey } from '../../lib/i18n/labels';
+import { Maximize2 } from 'lucide-react';
+import type { Locale } from '../../lib/i18n/config';
+import { formatDate, formatEur } from '../../lib/i18n/format';
+import { arcPoints, hasRoute, statusColor, type MapTrip } from '../../lib/map-rules';
 
-// ============================================================
-// Кастомные иконки — цветной кружок с номером рейса
-// ============================================================
-function makeIcon(label: string, color: string): L.DivIcon {
-  const safeLabel = label.replace(/</g, '').replace(/>/g, '').slice(0, 5);
-  return L.divIcon({
-    className: 'custom-marker',
-    html: `
-      <div style="
-        background: ${color};
-        color: white;
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        font-size: 11px;
-        border: 2.5px solid white;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.35);
-        font-family: system-ui, -apple-system, sans-serif;
-      ">${safeLabel}</div>
-    `,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
-    popupAnchor: [0, -15],
-  });
-}
-
-// ============================================================
-// Иконка кластера — большой кружок с количеством маркеров
-// ============================================================
-function createClusterCustomIcon(cluster: any): L.DivIcon {
-  const count = cluster.getChildCount();
-  const size = count < 10 ? 40 : count < 100 ? 50 : 60;
-  const fontSize = count < 10 ? 14 : count < 100 ? 16 : 18;
-
-  return L.divIcon({
-    html: `
-      <div style="
-        background: linear-gradient(135deg, #4f46e5, #3730a3);
-        color: white;
-        width: ${size}px;
-        height: ${size}px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        font-size: ${fontSize}px;
-        border: 3px solid white;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.4);
-        font-family: system-ui, -apple-system, sans-serif;
-      ">${count}</div>
-    `,
-    className: 'custom-cluster-icon',
-    iconSize: L.point(size, size, true),
-  });
-}
-
-
-const statusColors: Record<string, string> = {
-  planned: '#94a3b8',
-  active: '#4f46e5',
-  completed: '#22c55e',
-  invoiced: '#eab308',
-  paid: '#10b981',
+export type MapCanvasProps = {
+  trips: MapTrip[];
+  selectedId: string | null;
+  hoveredId: string | null;
+  onSelect: (id: string | null) => void;
+  /** меняется — карта заново охватывает все видимые рейсы */
+  fitKey: string;
+  labels: { openTrip: string; fit: string; noUnload: string; status: (s: string) => string };
+  locale: Locale;
 };
 
-type Trip = {
-  id: string;
-  trip_number: number | null;
-  route: string | null;
-  status: string;
-  start_lat: number | null;
-  start_lng: number | null;
-  end_lat: number | null;
-  end_lng: number | null;
-  start_date: string | null;
-  from_city: string | null;
-  from_country: string | null;
-  to_city: string | null;
-  to_country: string | null;
-};
+const LOAD = '#334155';
+const UNLOAD = '#0f172a';
 
-export default function MapView({ trips }: { trips: Trip[] }) {
-  const { t: tr, locale } = useT();
-  const withBoth = trips.filter(
-    (t) => t.start_lat && t.start_lng && t.end_lat && t.end_lng
-  );
-
-  const onlyStart = trips.filter(
-    (t) => t.start_lat && t.start_lng && (!t.end_lat || !t.end_lng)
-  );
-
-  const hasAnyTrip = withBoth.length > 0 || onlyStart.length > 0;
-
-  // Если ни одной точки нет — вместо пустой карты показываем заглушку
-  if (!hasAnyTrip) {
-    return (
-      <div className="w-full h-full flex items-center justify-center p-6 bg-slate-50">
-        <div className="card p-10 md:p-14 text-center max-w-md animate-fade-in">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-brand-50 flex items-center justify-center">
-            <MapPin className="w-8 h-8 text-brand-600" strokeWidth={1.5} />
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 mb-1">
-            {tr('mapx.noTrips')}
-          </h2>
-          <p className="text-sm text-slate-500">
-            {tr('mapx.noTripsHint')}
-          </p>
-        </div>
-      </div>
-    );
+function pointsOf(trips: MapTrip[]): L.LatLngExpression[] {
+  const pts: L.LatLngExpression[] = [];
+  for (const t of trips) {
+    if (t.start_lat != null && t.start_lng != null) pts.push([t.start_lat, t.start_lng]);
+    if (t.end_lat != null && t.end_lng != null) pts.push([t.end_lat, t.end_lng]);
   }
+  return pts;
+}
+
+/** Охват: все видимые рейсы при смене фильтров, выбранный — крупно. */
+function Viewport({ trips, selected, fitKey }: { trips: MapTrip[]; selected: MapTrip | null; fitKey: string }) {
+  const map = useMap();
+  const tripsRef = useRef(trips);
+  useEffect(() => {
+    tripsRef.current = trips;
+  }, [trips]);
+
+  useEffect(() => {
+    const pts = pointsOf(tripsRef.current);
+    if (pts.length === 0) return;
+    map.flyToBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 7, duration: 0.6 });
+  }, [map, fitKey]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const pts = pointsOf([selected]);
+    if (pts.length === 1) map.flyTo(pts[0], Math.max(map.getZoom(), 7), { duration: 0.6 });
+    else if (pts.length > 1) map.flyToBounds(L.latLngBounds(pts), { padding: [80, 80], maxZoom: 8, duration: 0.6 });
+  }, [map, selected]);
+
+  return null;
+}
+
+function FitButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="absolute right-3 top-3 z-[500] inline-flex items-center gap-1.5 rounded-lg bg-white/95 backdrop-blur px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-soft ring-1 ring-slate-200 hover:bg-white"
+    >
+      <Maximize2 className="w-3.5 h-3.5" strokeWidth={2.2} />
+      {label}
+    </button>
+  );
+}
+
+export default function MapView({ trips, selectedId, hoveredId, onSelect, fitKey, labels, locale }: MapCanvasProps) {
+  const focus = hoveredId ?? selectedId;
+  const selected = useMemo(() => trips.find((t) => t.id === selectedId) ?? null, [trips, selectedId]);
+  const arcs = useMemo(
+    () => trips.filter(hasRoute).map((t) => ({ trip: t, pts: arcPoints([t.start_lat!, t.start_lng!], [t.end_lat!, t.end_lng!]) })),
+    [trips],
+  );
+  const fitRerender = useRef<(() => void) | null>(null);
+
+  // Выбранный — поверх остальных: рисуем его последним.
+  const ordered = useMemo(
+    () => [...arcs].sort((a, b) => Number(a.trip.id === focus) - Number(b.trip.id === focus)),
+    [arcs, focus],
+  );
 
   return (
-    <MapContainer
-      center={[52.2297, 21.0122]}
-      zoom={5}
-      style={{ height: '100%', width: '100%' }}
-      scrollWheelZoom={true}
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-
-      {/* Линии маршрутов */}
-      {withBoth.map((trip) => (
-        <Polyline
-          key={`line-${trip.id}`}
-          positions={[
-            [trip.start_lat!, trip.start_lng!],
-            [trip.end_lat!, trip.end_lng!],
-          ]}
-          pathOptions={{
-            color: statusColors[trip.status] || '#94a3b8',
-            weight: 2,
-            opacity: 0.4,
-            dashArray: '6, 8',
-          }}
+    <div className="relative h-full w-full">
+      <MapContainer
+        center={[51, 15]}
+        zoom={5}
+        minZoom={3}
+        zoomControl={false}
+        style={{ height: '100%', width: '100%', background: '#f1f5f9' }}
+        scrollWheelZoom
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          subdomains="abcd"
+          maxZoom={19}
         />
-      ))}
+        <ZoomBottomRight />
+        <Viewport trips={trips} selected={selected} fitKey={fitKey} />
+        <FitBridge register={(f) => (fitRerender.current = f)} trips={trips} />
 
-      {/* Кластер маркеров загрузки */}
-      <MarkerClusterGroup
-        chunkedLoading
-        iconCreateFunction={createClusterCustomIcon}
-        maxClusterRadius={50}
-        spiderfyOnMaxZoom={true}
-        showCoverageOnHover={false}
-        zoomToBoundsOnClick={true}
-      >
-        {[...withBoth, ...onlyStart].map((trip) => {
-          const label = trip.trip_number ? `№${trip.trip_number}` : '•';
+        {ordered.map(({ trip, pts }) => {
+          const on = trip.id === focus;
+          const dim = focus != null && !on;
           return (
-            <Marker
-              key={`start-${trip.id}`}
-              position={[trip.start_lat!, trip.start_lng!]}
-              icon={makeIcon(label, '#16a34a')}
+            <Polyline
+              key={`arc-${trip.id}`}
+              positions={pts}
+              pathOptions={{
+                color: statusColor(trip.status),
+                weight: on ? 5 : 2.5,
+                opacity: dim ? 0.15 : on ? 1 : 0.65,
+                lineCap: 'round',
+              }}
+              eventHandlers={{ click: () => onSelect(trip.id) }}
             >
-              <Popup>
-                <div style={{ fontFamily: 'system-ui', minWidth: '200px' }}>
-                  <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#16a34a' }} />
-                    {tr('mapx.loadNo')}{trip.trip_number || '—'}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#475569', marginBottom: '4px' }}>
-                    {trip.from_city}, {trip.from_country}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '8px' }}>
-                    <b>{tr('mapx.route')}</b> {trip.route || '—'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '8px' }}>
-                    {trip.start_date ? new Date(trip.start_date).toLocaleDateString(INTL_LOCALE[locale]) : '—'}
-                    {' · '}
-                    <span style={{ color: statusColors[trip.status] || '#64748b', fontWeight: 600 }}>
-                      {(tripStatusKey(trip.status) ? tr(tripStatusKey(trip.status)!) : trip.status)}
-                    </span>
-                  </div>
-                  <a
-                    href={`/trips/${trip.id}`}
-                    style={{ color: '#4f46e5', fontWeight: 600, fontSize: '12px' }}
-                  >
-                    {tr('mapx.openTrip')}
-                  </a>
-                </div>
-              </Popup>
-            </Marker>
+              <Tooltip sticky direction="top" opacity={1}>
+                <b>№{trip.trip_number ?? '—'}</b> · {trip.from_city} → {trip.to_city}
+              </Tooltip>
+            </Polyline>
           );
         })}
-      </MarkerClusterGroup>
 
-      {/* Кластер маркеров выгрузки */}
-      <MarkerClusterGroup
-        chunkedLoading
-        iconCreateFunction={createClusterCustomIcon}
-        maxClusterRadius={50}
-        spiderfyOnMaxZoom={true}
-        showCoverageOnHover={false}
-        zoomToBoundsOnClick={true}
-      >
-        {withBoth.map((trip) => {
-          const label = trip.trip_number ? `№${trip.trip_number}` : '•';
+        {trips.map((trip) => {
+          const on = trip.id === focus;
+          const dim = focus != null && !on;
           return (
-            <Marker
-              key={`end-${trip.id}`}
-              position={[trip.end_lat!, trip.end_lng!]}
-              icon={makeIcon(label, '#dc2626')}
-            >
-              <Popup>
-                <div style={{ fontFamily: 'system-ui', minWidth: '200px' }}>
-                  <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: '#dc2626' }} />
-                    {tr('mapx.unloadNo')}{trip.trip_number || '—'}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#475569', marginBottom: '4px' }}>
-                    {trip.to_city}, {trip.to_country}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '8px' }}>
-                    <b>{tr('mapx.route')}</b> {trip.route || '—'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '8px' }}>
-                    {trip.start_date ? new Date(trip.start_date).toLocaleDateString(INTL_LOCALE[locale]) : '—'}
-                    {' · '}
-                    <span style={{ color: statusColors[trip.status] || '#64748b', fontWeight: 600 }}>
-                      {(tripStatusKey(trip.status) ? tr(tripStatusKey(trip.status)!) : trip.status)}
-                    </span>
-                  </div>
-                  <a
-                    href={`/trips/${trip.id}`}
-                    style={{ color: '#4f46e5', fontWeight: 600, fontSize: '12px' }}
-                  >
-                    {tr('mapx.openTrip')}
-                  </a>
-                </div>
-              </Popup>
-            </Marker>
+            <CircleMarker
+              key={`a-${trip.id}`}
+              center={[trip.start_lat!, trip.start_lng!]}
+              radius={on ? 6 : 4}
+              pathOptions={{ color: LOAD, weight: 2, fillColor: '#fff', fillOpacity: 1, opacity: dim ? 0.3 : 1 }}
+              eventHandlers={{ click: () => onSelect(trip.id) }}
+            />
           );
         })}
-      </MarkerClusterGroup>
-    </MapContainer>
+
+        {arcs.map(({ trip }) => {
+          const on = trip.id === focus;
+          const dim = focus != null && !on;
+          return (
+            <CircleMarker
+              key={`b-${trip.id}`}
+              center={[trip.end_lat!, trip.end_lng!]}
+              radius={on ? 7 : 5}
+              pathOptions={{ color: '#fff', weight: 2, fillColor: UNLOAD, fillOpacity: dim ? 0.3 : 1, opacity: dim ? 0.3 : 1 }}
+              eventHandlers={{ click: () => onSelect(trip.id) }}
+            >
+              {on && (
+                <Tooltip permanent direction="right" offset={[8, 0]} className="map-num-label">
+                  №{trip.trip_number ?? '—'}
+                </Tooltip>
+              )}
+            </CircleMarker>
+          );
+        })}
+
+        {selected && (
+          <Popup
+            key={selected.id}
+            position={hasRoute(selected) ? [selected.end_lat!, selected.end_lng!] : [selected.start_lat!, selected.start_lng!]}
+            offset={[0, -6]}
+            eventHandlers={{ remove: () => onSelect(null) }}
+          >
+            <TripCard trip={selected} labels={labels} locale={locale} />
+          </Popup>
+        )}
+      </MapContainer>
+      <FitButton label={labels.fit} onClick={() => fitRerender.current?.()} />
+    </div>
+  );
+}
+
+/** Кнопка «Показать все» живёт вне MapContainer — мост к карте. */
+function FitBridge({ register, trips }: { register: (f: () => void) => void; trips: MapTrip[] }) {
+  const map = useMap();
+  const tripsRef = useRef(trips);
+  useEffect(() => {
+    tripsRef.current = trips;
+  }, [trips]);
+  useEffect(() => {
+    register(() => {
+      const pts = pointsOf(tripsRef.current);
+      if (pts.length) map.flyToBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 7, duration: 0.6 });
+    });
+  }, [map, register]);
+  return null;
+}
+
+function ZoomBottomRight() {
+  const map = useMap();
+  useEffect(() => {
+    const z = L.control.zoom({ position: 'bottomright' }).addTo(map);
+    return () => {
+      z.remove();
+    };
+  }, [map]);
+  return null;
+}
+
+function TripCard({ trip, labels, locale }: { trip: MapTrip; labels: MapCanvasProps['labels']; locale: Locale }) {
+  return (
+    <div style={{ fontFamily: 'inherit', minWidth: 220 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+        <b style={{ fontSize: 15, color: '#0f172a' }}>№{trip.trip_number ?? '—'}</b>
+        <span style={{ fontSize: 11, fontWeight: 600, color: statusColor(trip.status) }}>{labels.status(trip.status)}</span>
+      </div>
+      {trip.client && <div style={{ fontSize: 13, color: '#334155', marginBottom: 6 }}>{trip.client}</div>}
+      <div style={{ fontSize: 12, color: '#475569', lineHeight: 1.5 }}>
+        <div>
+          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 9, border: `2px solid ${LOAD}`, marginRight: 6 }} />
+          {[trip.from_city, trip.from_country].filter(Boolean).join(', ') || '—'}
+          <span style={{ color: '#94a3b8' }}> · {formatDate(trip.start_date, locale)}</span>
+        </div>
+        <div>
+          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 9, background: UNLOAD, marginRight: 6 }} />
+          {hasRoute(trip) ? [trip.to_city, trip.to_country].filter(Boolean).join(', ') || '—' : labels.noUnload}
+          {trip.end_date && <span style={{ color: '#94a3b8' }}> · {formatDate(trip.end_date, locale)}</span>}
+        </div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, borderTop: '1px solid #f1f5f9' }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+          {trip.revenue_eur ? formatEur(trip.revenue_eur) : ''}
+          {trip.truck && <span style={{ fontWeight: 500, color: '#64748b' }}> {trip.revenue_eur ? '· ' : ''}{trip.truck}</span>}
+        </span>
+        <a href={`/trips/${trip.id}`} style={{ color: '#4f46e5', fontWeight: 600, fontSize: 12 }}>
+          {labels.openTrip} →
+        </a>
+      </div>
+    </div>
   );
 }
