@@ -4,8 +4,14 @@
 
 ```
 PR ──► CI (tsc, lint, тесты, RLS на чистой базе) ──► staging-база (если есть)
-merge в master ──► Vercel деплоит код ──► GitHub ждёт деплой ──► план ──► ✅ подтверждение ──► миграции на прод
+merge в master ──► Vercel деплоит код ──► GitHub ждёт деплой ──► план ──► миграции на прод
+                                                                     └─ «-- contract:» → ✅ подтверждение
 ```
+
+Обычные миграции (добавляют колонки, таблицы, функции) применяются сами — окружение
+`migrations-auto`. Миграции с пометкой `-- contract:` (удаляют, переименовывают) и ручной
+запуск идут через `migrations` с обязательным подтверждением. Скрипт в автоматическом
+режиме запускается с `--no-contract` и откажется, если среди недостающих есть такая миграция.
 
 ## Настройка (один раз, ~10 минут)
 
@@ -20,6 +26,10 @@ GitHub → репозиторий → **Settings → Environments → New enviro
 - **Environment secrets → Add secret**:
   - `PROD_DATABASE_URL` — Supabase → **Connect → Session pooler** (строка `postgresql://postgres.<ref>:<пароль>@aws-…pooler.supabase.com:5432/postgres`).
   - *(когда клиентов несколько)* вместо него `TENANTS_JSON` — `[{"name":"raibuilding","url":"postgresql://…"},{"name":"…","url":"…"}]`. Тогда миграция идёт на все базы по очереди.
+
+### 1а. Окружение `migrations-auto`
+
+То же, что выше, но **без Required reviewers**: Deployment branches → `master`, secret `PROD_DATABASE_URL` (или `TENANTS_JSON`) с тем же значением.
 
 ### 2. Проверка
 

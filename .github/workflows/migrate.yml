@@ -9,9 +9,14 @@ name: Migrations
 #   staging    — на каждый PR с миграциями (секрет окружения `staging`: STAGING_DATABASE_URL).
 #                Нет секрета — шаг пропускается.
 #   production — после merge в master: ждёт деплой Vercel этого коммита, показывает план
-#                и применяет. Окружение `migrations` с обязательным подтверждением
-#                (Settings → Environments → migrations → Required reviewers).
-#                Секрет окружения: PROD_DATABASE_URL (одна база) или TENANTS_JSON
+#                и применяет. Окружение выбирает job `gate`:
+#                  migrations-auto — обычные миграции (добавляют), без подтверждения;
+#                    скрипт запускается с --no-contract и откажется, если среди
+#                    недостающих окажется миграция с «-- contract:».
+#                  migrations — есть новые/изменённые файлы с «-- contract:» (удаляют,
+#                    переименовывают) или запуск вручную: обязательное подтверждение
+#                    (Settings → Environments → migrations → Required reviewers).
+#                Секрет обоих окружений: PROD_DATABASE_URL (одна база) или TENANTS_JSON
 #                (все клиенты: [{ "name": "…", "url": "postgresql://…" }]).
 #   вручную    — Actions → Migrations → Run workflow: «только план» (dry run) или применить.
 
@@ -57,10 +62,36 @@ jobs:
           fi
           node scripts/migrate.mjs
 
-  production:
+  # Подтверждение нужно только опасным миграциям (AGENTS.md «Миграции»).
+  gate:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    environment: migrations
+    outputs:
+      env: ${{ steps.pick.outputs.env }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          env=migrations
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            added=$(git diff --name-only --diff-filter=A "$BEFORE" "$GITHUB_SHA" -- 'supabase/migrations/*.sql')
+            changed=$(git diff --name-only --diff-filter=MDR "$BEFORE" "$GITHUB_SHA" -- 'supabase/migrations/*.sql')
+            echo "новые: ${added:-нет}"; echo "изменённые: ${changed:-нет}"
+            if [ -z "$changed" ] && { [ -z "$added" ] || ! grep -l -i -E '^[[:space:]]*--[[:space:]]*contract:' $added >/dev/null; }; then
+              env=migrations-auto
+            fi
+          fi
+          echo "окружение: $env"
+          echo "env=$env" >> "$GITHUB_OUTPUT"
+
+  production:
+    needs: gate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.gate.outputs.env }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -93,14 +124,17 @@ jobs:
         env:
           PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           TENANTS_JSON: ${{ secrets.TENANTS_JSON }}
+          AUTO: ${{ needs.gate.outputs.env == 'migrations-auto' }}
         run: |
+          # Без подтверждения — только обычные миграции: скрипт сам откажется от «-- contract:».
+          guard=""; [ "$AUTO" = "true" ] && guard="--no-contract"
           if [ -n "$TENANTS_JSON" ]; then
             umask 077; printf '%s' "$TENANTS_JSON" > "$RUNNER_TEMP/tenants.json"
-            echo "MIGRATE_ARGS=--all $RUNNER_TEMP/tenants.json" >> "$GITHUB_ENV"
+            echo "MIGRATE_ARGS=--all $RUNNER_TEMP/tenants.json $guard" >> "$GITHUB_ENV"
           elif [ -n "$PROD_DATABASE_URL" ]; then
-            echo "MIGRATE_ARGS=" >> "$GITHUB_ENV"
+            echo "MIGRATE_ARGS=$guard" >> "$GITHUB_ENV"
           else
-            echo "::error::Нет секрета PROD_DATABASE_URL или TENANTS_JSON в окружении migrations"; exit 1
+            echo "::error::Нет секрета PROD_DATABASE_URL или TENANTS_JSON в окружении ${{ needs.gate.outputs.env }}"; exit 1
           fi
 
       - name: План

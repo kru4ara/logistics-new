@@ -14,6 +14,10 @@
  *     node scripts/migrate.mjs --all scripts/tenants.json [--dry-run]
  *     tenants.json: [{ "name": "raibuilding", "url": "postgresql://…" }, …]
  *
+ *   --no-contract — отказаться, если среди недостающих есть миграция с пометкой
+ *     «-- contract:» (удаляет/переименовывает): такие применяются только запуском
+ *     с подтверждением (окружение migrations), а не автоматически.
+ *
  * Обычно запускается сама: .github/workflows/migrate.yml (docs/RELEASES.md).
  *
  * Порядок релиза: код → деплой → эта команда (миграции, которые убирают то,
@@ -43,12 +47,16 @@ alter table public.schema_migrations enable row level security;
 revoke all on table public.schema_migrations from public, anon, authenticated;
 `;
 
+/** Пометка опасной миграции (удаляет/переименовывает) — см. AGENTS.md «Миграции». */
+const CONTRACT_RE = /^\s*--\s*contract:/im;
+
 function parseArgs(argv) {
-  const opts = { dryRun: false, adoptThrough: null, all: null };
+  const opts = { dryRun: false, adoptThrough: null, all: null, noContract: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--adopt-through') opts.adoptThrough = argv[++i];
+    else if (a === '--no-contract') opts.noContract = true;
     else if (a === '--all') opts.all = argv[++i];
     else if (a === '-h' || a === '--help') opts.help = true;
     else throw new Error(`Неизвестный аргумент: ${a}`);
@@ -118,6 +126,10 @@ async function migrateOne(name, url, opts, files) {
     const list = plan.pending.map((f) => f.version);
     const shown = list.length > 6 ? [...list.slice(0, 2), `… ещё ${list.length - 4} …`, ...list.slice(-2)] : list;
     console.log(`  ${name}: к применению ${list.length}: ${shown.join(', ')}`);
+    const contract = plan.pending.filter((f) => CONTRACT_RE.test(f.sql)).map((f) => f.version);
+    if (opts.noContract && contract.length) {
+      throw new Error(`есть миграции с «-- contract:» (${contract.join(', ')}) — их применяют только с подтверждением: Actions → Migrations → Run workflow`);
+    }
     if (opts.dryRun) return { name, applied: 0, pending: plan.pending.length };
 
     let done = 0;
