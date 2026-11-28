@@ -155,8 +155,9 @@ export default async function DriversPage() {
           </div>
         ) : (
           <div className="grid gap-4 md:gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {drivers?.map((driver) => {
-              const minDays = getMinDays(driver);
+            {[...(drivers || [])].sort((a: any, b: any) => Number(Boolean(a.dismissed_at)) - Number(Boolean(b.dismissed_at))).map((driver) => {
+              const dismissed = Boolean(driver.dismissed_at);
+              const minDays = dismissed ? null : getMinDays(driver);
               const isExpired = minDays !== null && minDays < 0;
               const isSoon = minDays !== null && minDays >= 0 && minDays < 30;
 
@@ -173,6 +174,7 @@ export default async function DriversPage() {
                 CheckCircle2;
 
               const statusLabel =
+                dismissed ? t('drv.dismissedOn', { date: formatDate(driver.dismissed_at, locale) }) :
                 minDays === null ? t('drv.noData') :
                 isExpired ? t('drv.expired', { n: Math.abs(minDays) }) :
                 isSoon ? t('drv.soon', { n: minDays }) :
@@ -186,7 +188,7 @@ export default async function DriversPage() {
                 <Link
                   key={driver.id}
                   href={`/drivers/${driver.id}`}
-                  className="group card card-hover overflow-hidden"
+                  className={`group card card-hover overflow-hidden ${dismissed ? 'opacity-60' : ''}`}
                 >
                   <div className="p-4 md:p-5">
                     <div className="flex items-center gap-4 mb-4">

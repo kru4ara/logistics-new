@@ -615,6 +615,13 @@ export const pl: Messages = {
     cardRead: 'Odczyt karty kierowcy',
     cardReadHint: 'Data ostatniego odczytu. Limit — nie rzadziej niż co 28 dni (inaczej dane zostaną nadpisane).',
     cardLast: 'Ostatni odczyt',
+    dismissal: 'Zwolnienie',
+    dismissedAt: 'Data zwolnienia',
+    dismissedHint: 'Zwolniony kierowca znika z wyboru do kursów, przypomnienia o jego dokumentach są wyłączane. Po {months} mies. od zwolnienia numery dokumentów, data urodzenia, adres i skany są usuwane automatycznie. Kursy i rozliczenia pozostają.',
+    dismissedOn: 'Zwolniony {date}',
+    purgedOn: 'Dokumenty usunięte {date}',
+    exportData: 'Eksport danych',
+    exportHint: 'Wszystkie dane kierowcy w jednym pliku — do odpowiedzi na jego żądanie RODO',
   },
   drvCard: {
     noId: 'Błąd: brak ID kierowcy',

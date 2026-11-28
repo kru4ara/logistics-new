@@ -1,6 +1,7 @@
 import { createClient } from './supabase/admin';
 import { getSessionContext } from './session';
 import { roleLabel } from './roles';
+import { maskAuditChanges } from './retention-rules';
 
 export type AuditAction = 'create' | 'update' | 'delete' | 'status_change' | 'merge';
 
@@ -58,7 +59,8 @@ export async function logAudit(input: LogInput): Promise<void> {
         entity_type: input.entity_type,
         entity_id: input.entity_id,
         action: input.action,
-        changes: input.changes || null,
+        // Номера документов и личные данные — только факт изменения (RODO).
+        changes: maskAuditChanges(input.changes),
         summary: input.summary || null,
       },
     ]);

@@ -615,6 +615,13 @@ export const en: Messages = {
     cardRead: 'Driver card download',
     cardReadHint: 'Date of the last download. Limit — at least every 28 days (otherwise data is overwritten).',
     cardLast: 'Last download',
+    dismissal: 'Dismissal',
+    dismissedAt: 'Dismissal date',
+    dismissedHint: 'A dismissed driver disappears from trip assignment and document reminders stop. {months} months after dismissal, document numbers, date of birth, address and scans are deleted automatically. Trips and payments stay.',
+    dismissedOn: 'Dismissed {date}',
+    purgedOn: 'Documents deleted {date}',
+    exportData: 'Export data',
+    exportHint: 'All data about the driver in one file — to answer a GDPR request',
   },
   drvCard: {
     noId: 'Error: driver ID missing',

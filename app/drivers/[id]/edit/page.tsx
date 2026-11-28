@@ -9,7 +9,9 @@ import {
   Car,
   CreditCard,
   Save,
+  UserX,
 } from 'lucide-react';
+import { DRIVER_ID_RETENTION_MONTHS } from '../../../../lib/retention-rules';
 import { getT } from '../../../../lib/i18n/server';
 
 export const dynamic = 'force-dynamic';
@@ -253,6 +255,30 @@ export default async function EditDriverPage({ params }: { params: Promise<{ id:
                   type="date"
                   name="driver_card_last_download"
                   defaultValue={driver.driver_card_last_download || ''}
+                  className="input"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* УВОЛЬНЕНИЕ (RODO: сроки хранения документов) */}
+          <div className="card p-5 md:p-6 space-y-4">
+            <h2 className="text-base md:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <UserX className="w-5 h-5 text-slate-500" strokeWidth={2} />
+              {t('drv.dismissal')}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {t('drv.dismissedHint', { months: DRIVER_ID_RETENTION_MONTHS })}
+            </p>
+            <div className="grid gap-3 md:gap-4 grid-cols-1 md:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  {t('drv.dismissedAt')}
+                </label>
+                <input
+                  type="date"
+                  name="dismissed_at"
+                  defaultValue={driver.dismissed_at || ''}
                   className="input"
                 />
               </div>

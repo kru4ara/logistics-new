@@ -18,6 +18,7 @@ const TRACKED_FIELDS = [
   'code_95_expiry', 'adr_expiry',
   'date_of_birth', 'address',
   'driver_card_last_download',
+  'dismissed_at',
 ] as const;
  
 export async function updateDriver(driverId: string, formData: FormData) {
@@ -46,12 +47,13 @@ export async function updateDriver(driverId: string, formData: FormData) {
   // ⬅️ НОВОЕ
   const driverCardLastDownload = formData.get('driver_card_last_download') as string;
 
-  // Берём старые значения для audit
+  // Берём старые значения для audit (все колонки: так видно, применена ли миграция 052)
   const { data: before } = await supabase
     .from('drivers')
-    .select('first_name, last_name, phone_by, phone_pl, passport_series, passport_number, passport_issued_date, passport_issued_by, passport_expiry, visa_expiry, license_number, license_expiry, tachograph_card_number, tachograph_card_expiry, code_95_expiry, adr_expiry, date_of_birth, address, driver_card_last_download')
+    .select('*')
     .eq('id', driverId)
     .maybeSingle();
+  const dismissedAt = String(formData.get('dismissed_at') || '').trim();
 
   const nextValues = {
     first_name: firstName,
@@ -73,6 +75,8 @@ export async function updateDriver(driverId: string, formData: FormData) {
     date_of_birth: dateOfBirth || null,
     address: address || null,
     driver_card_last_download: driverCardLastDownload || null,
+    // Дата увольнения — только когда колонка уже есть (код выходит раньше миграции 052).
+    ...(before && 'dismissed_at' in before ? { dismissed_at: dismissedAt || null } : {}),
   };
 
   const { error } = await supabase
