@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import { createClient as createAdminClient } from './supabase/admin';
+import { isDemoMode } from './demo/mode';
 import { evaluateThrottle, IP_LIMIT, LOGIN_LIMIT, WINDOW_MS, type ThrottleDecision } from './login-throttle-rules';
 
 /**
@@ -47,8 +48,10 @@ export async function checkLoginThrottle(loginKey: string, ip: string | null): P
     const now = new Date();
     const since = new Date(now.getTime() - WINDOW_MS).toISOString();
     const ipH = ipHash(ip);
+    // Демо: учётки общие для всех посетителей — блокировка по логину заперла бы
+    // демо для всех из-за одного. Остаётся ограничение по IP.
     const [loginFailures, ipFailures] = await Promise.all([
-      recentFailures('login_hash', loginHash(loginKey), LOGIN_LIMIT, since),
+      isDemoMode() ? Promise.resolve([]) : recentFailures('login_hash', loginHash(loginKey), LOGIN_LIMIT, since),
       ipH ? recentFailures('ip_hash', ipH, IP_LIMIT, since) : Promise.resolve([]),
     ]);
     return evaluateThrottle({ loginFailures, ipFailures, now });
