@@ -32,9 +32,9 @@ async function wipe(supabase: Admin, table: string, col = 'id') {
   if (error && !/does not exist|schema cache/i.test(error.message)) throw new Error(`${table}: ${error.message}`);
 }
 
-async function insert(supabase: Admin, table: string, rows: Record<string, unknown>[]) {
-  for (let i = 0; i < rows.length; i += 200) {
-    const { error } = await supabase.from(table).insert(rows.slice(i, i + 200));
+async function insert(supabase: Admin, table: string, rows: Record<string, unknown>[], batch = 200) {
+  for (let i = 0; i < rows.length; i += batch) {
+    const { error } = await supabase.from(table).insert(rows.slice(i, i + batch));
     if (error) throw new Error(`${table}: ${error.message}`);
   }
 }
@@ -57,6 +57,11 @@ export async function resetDemo(opts: { force?: boolean } = {}): Promise<DemoRes
   }
 
   try {
+    // Отметка в самом начале: кнопка «Сбросить» и ночной cron не запустят сброс параллельно
+    // (два сброса одновременно мешают друг другу и падают по таймауту).
+    const started = new Date().toISOString();
+    await supabase.from('integration_state').upsert({ key: LAST_RESET_KEY, value: started, updated_at: started }, { onConflict: 'key' });
+
     // 1. Учётки демо (и всё, что посетители могли завести) — с ними уходят профили.
     for (let page = 1; page <= 10; page++) {
       const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
@@ -81,15 +86,8 @@ export async function resetDemo(opts: { force?: boolean } = {}): Promise<DemoRes
     await insert(supabase, 'drivers', d.drivers);
     await insert(supabase, 'trucks', d.trucks);
     await insert(supabase, 'locations', d.locations);
-    await insert(supabase, 'trips', d.trips);
-    await insert(supabase, 'trip_segments', d.segments);
-    await insert(supabase, 'trip_cargo', d.cargo);
-    await insert(supabase, 'trip_expenses', d.expenses);
-    await insert(supabase, 'trip_documents', d.documents);
-    await insert(supabase, 'fixed_costs', d.fixedCosts);
-    await supabase.storage.from('documents').upload(DEMO_CMR_PATH, samplePdf(), { contentType: 'application/pdf', upsert: true });
 
-    // 4. Демо-учётки с общим паролем.
+    // Демо-учётки — сразу после справочников: если упадёт вставка заказов, вход всё равно работает.
     for (const a of DEMO_ACCOUNTS) {
       const { data, error } = await supabase.auth.admin.createUser({
         email: a.email,
@@ -112,6 +110,16 @@ export async function resetDemo(opts: { force?: boolean } = {}): Promise<DemoRes
       if ('driverId' in a) await supabase.from('drivers').update({ user_id: data.user.id }).eq('id', a.driverId);
       if ('managerId' in a) await supabase.from('managers').update({ user_id: data.user.id }).eq('id', a.managerId);
     }
+
+    await insert(supabase, 'trips', d.trips);
+    // Участок запускает каскад триггеров (заказ ← участок, цепочка машины, нумерация):
+    // 200 строк одним запросом не укладываются в statement_timeout PostgREST (8 с).
+    await insert(supabase, 'trip_segments', d.segments, 10);
+    await insert(supabase, 'trip_cargo', d.cargo);
+    await insert(supabase, 'trip_expenses', d.expenses);
+    await insert(supabase, 'trip_documents', d.documents);
+    await insert(supabase, 'fixed_costs', d.fixedCosts);
+    await supabase.storage.from('documents').upload(DEMO_CMR_PATH, samplePdf(), { contentType: 'application/pdf', upsert: true });
 
     const now = new Date().toISOString();
     await supabase.from('integration_state').upsert(
