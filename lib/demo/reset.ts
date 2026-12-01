@@ -74,6 +74,8 @@ export async function resetDemo(opts: { force?: boolean } = {}): Promise<DemoRes
     for (const t of ['purchase_invoices', 'driver_transactions', 'driver_telegram_links', 'client_reminders', 'client_portal_links', 'forwarding_orders', 'trip_documents', 'trips', 'reminders', 'documents', 'fixed_costs', 'audit_log'])
       await wipe(supabase, t);
     await wipe(supabase, 'closed_months', 'month');
+    // Неудачные входы прошлых посетителей — с чистого листа.
+    await wipe(supabase, 'login_failures');
     await supabase.from('integration_state').delete().not('key', 'in', `(${MARKER_KEY},${LAST_RESET_KEY})`);
     for (const t of ['clients', 'contractors', 'locations', 'trucks', 'drivers', 'managers']) await wipe(supabase, t);
 
