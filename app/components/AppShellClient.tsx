@@ -6,35 +6,29 @@ import Navbar from './Navbar';
 
 const STORAGE_KEY = 'sidebar-pinned';
 
-function readPinnedFromStorage(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return localStorage.getItem(STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
 export default function AppShellClient({
   role,
   userName,
+  initialPinned = false,
   children,
 }: {
   role: string | null;
   userName: string;
+  initialPinned?: boolean;
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  // Ленивая инициализация — выполняется один раз при монтировании.
-  // На сервере вернёт false (typeof window === 'undefined'), на клиенте — из localStorage.
-  const [isPinned, setIsPinned] = useState<boolean>(readPinnedFromStorage);
+  // Значение приходит с сервера из cookie: раньше оно читалось из localStorage прямо при
+  // первой отрисовке, сервер видел «не закреплена», браузер — «закреплена» → React #418.
+  const [isPinned, setIsPinned] = useState<boolean>(initialPinned);
 
-  // Сохраняем pin при изменении
+  // Сохраняем pin в cookie (год), старое значение из localStorage больше не нужно.
   useEffect(() => {
+    document.cookie = `${STORAGE_KEY}=${isPinned}; path=/; max-age=31536000; samesite=lax`;
     try {
-      localStorage.setItem(STORAGE_KEY, String(isPinned));
+      localStorage.removeItem(STORAGE_KEY);
     } catch {
-      // Игнорируем: localStorage может быть недоступен
+      // localStorage может быть недоступен
     }
   }, [isPinned]);
 
