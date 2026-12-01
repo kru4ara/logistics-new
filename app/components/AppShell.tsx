@@ -8,9 +8,11 @@ export default async function AppShell({ children }: { children: React.ReactNode
 
   const rawName = cookieStore.get('user_name')?.value;
   const userName = rawName ? decodeURIComponent(rawName) : '';
+  // Закреплена ли боковая панель — из cookie, чтобы сервер сразу рисовал тот же вид, что браузер.
+  const initialPinned = cookieStore.get('sidebar-pinned')?.value === 'true';
 
   return (
-    <AppShellClient role={role} userName={userName}>
+    <AppShellClient role={role} userName={userName} initialPinned={initialPinned}>
       {children}
     </AppShellClient>
   );
