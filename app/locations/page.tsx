@@ -1,3 +1,5 @@
+import ListSearch from '../components/ListSearch';
+import { locationOption, searchOptions } from '../../lib/search-rules';
 import Link from 'next/link';
 import { getSessionContext } from '../../lib/session';
 import { redirect } from 'next/navigation';
@@ -60,7 +62,8 @@ const typeMeta: Record<LocationType, {
   },
 };
 
-export default async function LocationsPage() {
+export default async function LocationsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = '' } = await searchParams;
   const { t, locale } = await getT();
   const { role } = await getSessionContext();
   const denied = deniedRedirect(role, 'locations.view');
@@ -68,12 +71,16 @@ export default async function LocationsPage() {
 
   const supabase = await createClient();
 
-  const { data: locations, error } = await supabase
+  const { data: allLocations, error } = await supabase
     .from('locations')
     .select('*')
     .order('name', { ascending: true });
 
   if (error) return <div className="p-8 text-red-500">{t('dir.error')}{' '} {error.message}</div>;
+
+  // Поиск: название, город, индекс, адрес, компания (без регистра и диакритики).
+  const matched = new Set(searchOptions((allLocations ?? []).map(locationOption), q, Infinity).map((o) => o.value));
+  const locations = (allLocations ?? []).filter((l) => matched.has(l.id));
 
   return (
     <main className="min-h-screen bg-slate-50">
@@ -86,7 +93,7 @@ export default async function LocationsPage() {
               {t('nav.locations')}
             </h1>
             <p className="text-slate-500 mt-1 text-sm md:text-base">
-              {tPlural(t, locale, 'count.address', locations?.length || 0)}
+              {tPlural(t, locale, 'count.address', allLocations?.length || 0)}
             </p>
           </div>
           <Link
@@ -98,7 +105,11 @@ export default async function LocationsPage() {
           </Link>
         </div>
 
-        {locations?.length === 0 ? (
+        {(allLocations?.length ?? 0) > 0 && <ListSearch />}
+
+        {(allLocations?.length ?? 0) > 0 && locations.length === 0 ? (
+          <div className="card p-10 text-center text-slate-500">{t('search.nothing')}</div>
+        ) : locations.length === 0 ? (
           <div className="card p-10 md:p-16 text-center">
             <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-50 flex items-center justify-center">
               <Inbox className="w-8 h-8 text-slate-300" strokeWidth={1.5} />

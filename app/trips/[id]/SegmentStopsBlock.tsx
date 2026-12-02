@@ -1,5 +1,7 @@
 'use client';
 
+import SearchSelect from '../../components/SearchSelect';
+import { locationOption } from '../../../lib/search-rules';
 import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import type { Location, Stop } from './types';
 import { useT } from '../../components/I18nProvider';
@@ -82,16 +84,12 @@ export default function SegmentStopsBlock({
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 mb-1">{t('addr.fromDirectory')}</label>
-            <select
-              onChange={(e) => {
-                onFillFromLocation(idx, e.target.value);
-                e.target.value = '';
-              }}
+            <SearchSelect
+              resetOnPick
+              onChange={(v) => onFillFromLocation(idx, v)}
               className="w-full rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/50 px-2 py-1.5 text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
-              defaultValue=""
-            >
-              <option value="">{t('addr.pickLocation')}</option>
-              {(() => {
+              placeholder={t('addr.pickLocation')}
+              options={(() => {
                 let filtered: Location[];
                 if (stop.type === 'customs') {
                   filtered = customsLocations;
@@ -103,13 +101,9 @@ export default function SegmentStopsBlock({
                   filtered = loadingLocations.filter((l) => l.type === 'both');
                 }
 
-                return filtered.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name} {loc.city ? `· ${loc.city}` : ''}
-                  </option>
-                ));
+                return filtered.map(locationOption);
               })()}
-            </select>
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">

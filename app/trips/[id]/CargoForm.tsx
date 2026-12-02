@@ -1,5 +1,7 @@
 'use client';
 
+import SearchSelect from '../../components/SearchSelect';
+import { locationOption } from '../../../lib/search-rules';
 import { useState, useTransition } from 'react';
 import {
   Package,
@@ -352,16 +354,14 @@ export default function CargoForm({
 
             <div>
               <label className={labelClass}>{t('cargo.client')}</label>
-              <select
+              <SearchSelect
                 value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
+                onChange={setClientId}
                 className={inputClass}
-              >
-                <option value="">{t('seg.notSetM')}</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </select>
+                options={clients.map((c) => ({ value: c.id, label: c.label }))}
+                emptyLabel={t('seg.notSetM')}
+                placeholder={t('seg.notSetM')}
+              />
             </div>
           </div>
 
@@ -374,21 +374,8 @@ export default function CargoForm({
 
             <div>
               <label className={labelClass}>{t('addr.fromDirectory')}</label>
-              <select
-                onChange={(e) => {
-                  fillFromLocation(e.target.value);
-                  e.target.value = '';
-                }}
-                className={presetClass}
-                defaultValue=""
-              >
-                <option value="">{t('addr.pickLocation')}</option>
-                {loadingLocations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name} {loc.city ? `· ${loc.city}` : ''}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect resetOnPick onChange={fillFromLocation} options={loadingLocations.map(locationOption)}
+            placeholder={t('addr.pickLocation')} className={presetClass} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-green-100">
@@ -454,21 +441,8 @@ export default function CargoForm({
             
             <div>
               <label className={labelClass}>{t('addr.fromDirectory')}</label>
-              <select
-                onChange={(e) => {
-                  fillCustomsLocation(e.target.value);
-                  e.target.value = '';
-                }}
-                className="w-full rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-base text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-solid focus:border-slate-500 transition-all"
-                defaultValue=""
-              >
-                <option value="">{t('addr.pickLocation')}</option>
-                {customsLocations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name} {loc.city ? `· ${loc.city}` : ''}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect resetOnPick onChange={fillCustomsLocation} options={customsLocations.map(locationOption)}
+            placeholder={t('addr.pickLocation')} className="w-full rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-base text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-solid focus:border-slate-500 transition-all" />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
@@ -534,21 +508,8 @@ export default function CargoForm({
 
             <div>
               <label className={labelClass}>{t('addr.fromDirectory')}</label>
-              <select
-                onChange={(e) => {
-                  fillToLocation(e.target.value);
-                  e.target.value = '';
-                }}
-                className={presetClass}
-                defaultValue=""
-              >
-                <option value="">{t('addr.pickLocation')}</option>
-                {unloadingLocations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.name} {loc.city ? `· ${loc.city}` : ''}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect resetOnPick onChange={fillToLocation} options={unloadingLocations.map(locationOption)}
+            placeholder={t('addr.pickLocation')} className={presetClass} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-red-100">

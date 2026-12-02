@@ -1,5 +1,7 @@
 'use client';
 
+import SearchSelect from '../../components/SearchSelect';
+import { locationOption } from '../../../lib/search-rules';
 import { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -172,12 +174,9 @@ export default function NewTripForm({
         <div className="grid gap-3 md:gap-4 grid-cols-1 md:grid-cols-3">
           <div>
             <label htmlFor="nt-client_id" className={labelClass}>{t('cargo.client')}</label>
-            <select id="nt-client_id" name="client_id" className={inputClass}>
-              <option value="">{t('tripForm.pickClient')}</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>{c.label}</option>
-              ))}
-            </select>
+            <SearchSelect id="nt-client_id" name="client_id" className={inputClass}
+              options={clients.map((c) => ({ value: c.id, label: c.label }))}
+              emptyLabel={t('tripForm.pickClient')} placeholder={t('tripForm.pickClient')} />
           </div>
           <div>
             <label htmlFor="nt-client_request_number" className={labelClass}>{t('tripForm.requestNo')}</label>
@@ -216,14 +215,8 @@ export default function NewTripForm({
             {t('tripForm.pickSaved')}
             <span className="text-xs text-slate-400 font-normal ml-2 hidden sm:inline">{t('tripForm.fillsBelow')}</span>
           </label>
-          <select id="nt-field" onChange={(e) => fillFrom(e.target.value)} className={presetClass} defaultValue="">
-            <option value="">{t('addr.pickLocation')}</option>
-            {loadingLocations.map((loc) => (
-              <option key={loc.id} value={loc.id}>
-                {loc.name} {loc.city ? `· ${loc.city}` : ''}
-              </option>
-            ))}
-          </select>
+          <SearchSelect id="nt-field" resetOnPick onChange={fillFrom} options={loadingLocations.map(locationOption)}
+            placeholder={t('addr.pickLocation')} className={presetClass} />
         </div>
 
         <div className="grid gap-3 md:gap-4 grid-cols-1 md:grid-cols-2 pt-2 border-t border-slate-100">
@@ -281,14 +274,8 @@ export default function NewTripForm({
             {t('tripForm.pickSaved')}
             <span className="text-xs text-slate-400 font-normal ml-2 hidden sm:inline">{t('tripForm.fillsBelow')}</span>
           </label>
-          <select id="nt-field-2" onChange={(e) => fillCustoms(e.target.value)} className={presetClass} defaultValue="">
-            <option value="">{t('addr.pickLocation')}</option>
-            {customsLocations.map((loc) => (
-              <option key={loc.id} value={loc.id}>
-                {loc.name} {loc.city ? `· ${loc.city}` : ''}
-              </option>
-            ))}
-          </select>
+          <SearchSelect id="nt-field-2" resetOnPick onChange={fillCustoms} options={customsLocations.map(locationOption)}
+            placeholder={t('addr.pickLocation')} className={presetClass} />
         </div>
 
         <div className="grid gap-3 md:gap-4 grid-cols-1 md:grid-cols-2 pt-2 border-t border-slate-100">
@@ -337,14 +324,8 @@ export default function NewTripForm({
             {t('tripForm.pickSaved')}
             <span className="text-xs text-slate-400 font-normal ml-2 hidden sm:inline">{t('tripForm.fillsBelow')}</span>
           </label>
-          <select id="nt-field-3" onChange={(e) => fillTo(e.target.value)} className={presetClass} defaultValue="">
-            <option value="">{t('addr.pickLocation')}</option>
-            {unloadingLocations.map((loc) => (
-              <option key={loc.id} value={loc.id}>
-                {loc.name} {loc.city ? `· ${loc.city}` : ''}
-              </option>
-            ))}
-          </select>
+          <SearchSelect id="nt-field-3" resetOnPick onChange={fillTo} options={unloadingLocations.map(locationOption)}
+            placeholder={t('addr.pickLocation')} className={presetClass} />
         </div>
 
         <div className="grid gap-3 md:gap-4 grid-cols-1 md:grid-cols-2 pt-2 border-t border-slate-100">

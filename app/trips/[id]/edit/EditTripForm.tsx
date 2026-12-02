@@ -1,5 +1,6 @@
 'use client';
 
+import SearchSelect from '../../../components/SearchSelect';
 import {
   FileText,
   AlertTriangle,
@@ -71,10 +72,9 @@ export default function EditTripForm({
         <div className="grid gap-3 md:gap-4 grid-cols-1 md:grid-cols-3">
           <div>
             <label className={labelClass}>{t('cargo.client')}</label>
-            <select name="client_id" defaultValue={trip.client_id || ''} className={inputClass}>
-              <option value="">{t('tripForm.pickClient')}</option>
-              {clients.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
+            <SearchSelect name="client_id" defaultValue={trip.client_id || ''} className={inputClass}
+              options={clients.map((c) => ({ value: c.id, label: c.label }))}
+              emptyLabel={t('tripForm.pickClient')} placeholder={t('tripForm.pickClient')} />
           </div>
           <div>
             <label className={labelClass}>{t('tripForm.requestNo')}</label>

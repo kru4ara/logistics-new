@@ -1,3 +1,5 @@
+import ListSearch from '../components/ListSearch';
+import { searchOptions } from '../../lib/search-rules';
 import Link from 'next/link';
 import { getSessionContext } from '../../lib/session';
 import { redirect } from 'next/navigation';
@@ -22,7 +24,8 @@ import { getT } from '../../lib/i18n/server';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ClientsPage() {
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = '' } = await searchParams;
   const { t: tr } = await getT();
   const { role } = await getSessionContext();
   const denied = deniedRedirect(role, 'clients.view');
@@ -31,7 +34,7 @@ export default async function ClientsPage() {
   const supabase = await createClient();
   const scoped = await scopedClient();
 
-  const { data: clients, error } = await supabase
+  const { data: allClients, error } = await supabase
     .from('clients')
     .select('*')
     .order('name', { ascending: true });
@@ -39,6 +42,20 @@ export default async function ClientsPage() {
   if (error) {
     return <div className="p-8 text-red-500">{tr('dir.loadError')}{' '} {error.message}</div>;
   }
+
+  // Поиск: название, контакт, телефон, e-mail, NIP (без регистра и диакритики).
+  const matched = new Set(
+    searchOptions(
+      (allClients ?? []).map((c) => ({
+        value: c.id as string,
+        label: (c.name as string) ?? '',
+        keywords: [c.contact_person, c.phone, c.email, c.nip, c.city, c.country].filter(Boolean).join(' '),
+      })),
+      q,
+      Infinity,
+    ).map((o) => o.value),
+  );
+  const clients = (allClients ?? []).filter((c) => matched.has(c.id));
 
   // Счётчик заказов у клиента — по периметру менеджера (фаза 39).
   const scope = await getScope();
@@ -69,7 +86,7 @@ export default async function ClientsPage() {
               {tr('nav.clients')}
             </h1>
             <p className="text-slate-500 mt-1 text-sm md:text-base">
-              {tr('cli.total')}{' '}<b className="text-slate-700">{clients?.length || 0}</b>
+              {tr('cli.total')}{' '}<b className="text-slate-700">{allClients?.length || 0}</b>
             </p>
           </div>
           <Link
@@ -81,7 +98,11 @@ export default async function ClientsPage() {
           </Link>
         </div>
 
-        {clients?.length === 0 ? (
+        {(allClients?.length ?? 0) > 0 && <ListSearch />}
+
+        {(allClients?.length ?? 0) > 0 && clients.length === 0 ? (
+          <div className="card p-10 text-center text-slate-500">{tr('search.nothing')}</div>
+        ) : clients.length === 0 ? (
           <div className="card p-10 md:p-16 text-center">
             <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-50 flex items-center justify-center">
               <Inbox className="w-8 h-8 text-slate-300" strokeWidth={1.5} />

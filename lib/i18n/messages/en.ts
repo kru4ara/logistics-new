@@ -1442,6 +1442,13 @@ export const en: Messages = {
     lastRead: 'Last download: {date}',
     deleteConfirm: 'Delete reminder “{title}”?',
   },
+  search: {
+    placeholder: 'Start typing: name, city, postcode…',
+    clear: 'Clear',
+    nothing: 'Nothing found',
+    more: 'Showing first 50 — refine your search',
+    list: 'Search: name, city, postcode…',
+  },
   mapx: {
     roadsBuild: 'Build road routes ({n})',
     roadsBuilding: 'Building routes…',
