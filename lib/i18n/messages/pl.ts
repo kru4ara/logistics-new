@@ -1443,6 +1443,11 @@ export const pl: Messages = {
     deleteConfirm: 'Usunąć przypomnienie „{title}”?',
   },
   mapx: {
+    roadsBuild: 'Wyznacz trasy po drogach ({n})',
+    roadsBuilding: 'Wyznaczamy trasy…',
+    roadsDone: 'Gotowe: {n} po drogach, zostało {left}.',
+    roadsFailed: 'Nie wyznaczono: {n}.',
+    roadsError: 'Serwis tras nie jest podłączony.',
     title: 'Mapa kursów',
     subtitle: 'Dokąd jeździmy i co wozimy — w wybranym okresie',
     p30: '30 dni',

@@ -159,6 +159,11 @@ insert into public.trip_cargo (id, trip_id, client_id, position, label) values
 insert into public.trip_documents (id, trip_id, document_type, file_path) values
   ('99955555-aaaa-9999-9999-999999999999', '11111111-aaaa-1111-1111-111111111111', 'cmr', 'a.pdf');
 
+-- Маршруты по дорогам (кэш карты): видимость — как у самого заказа.
+insert into public.trip_routes (trip_id, route_key, line, provider) values
+  ('11111111-aaaa-1111-1111-111111111111', 'k1', '[[52,21],[52,23]]', 'test'),
+  ('22222222-bbbb-2222-2222-222222222222', 'k2', '[[50,20],[52,23]]', 'test');
+
 insert into public.driver_transactions (id, driver_id, type, amount_eur, date) values
   ('aaaa5555-bbbb-aaaa-bbbb-aaaaaaaaaaaa', 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'accrual', 500, '2026-01-01');
 
@@ -199,6 +204,7 @@ select public.assert_count('office: trip_segments', 5, 'select count(*) from pub
 select public.assert_count('office: trip_documents', 1, 'select count(*) from public.trip_documents');
 select public.assert_count('office: rates', 1, 'select count(*) from public.rates');
 select public.assert_count('office: trucks', 1, 'select count(*) from public.trucks');
+select public.assert_count('office: trip_routes', 2, 'select count(*) from public.trip_routes');
 
 
 -- ============================================================
@@ -221,6 +227,7 @@ select public.assert_count('driver A: own document', 1, 'select count(*) from pu
 select public.assert_count('driver A: own reminder', 1, 'select count(*) from public.reminders');
 select public.assert_count('driver A: rates visible', 1, 'select count(*) from public.rates');
 select public.assert_count('driver A: trucks visible', 1, 'select count(*) from public.trucks');
+select public.assert_count('driver A: route of own trip only', 1, 'select count(*) from public.trip_routes');
 
 
 -- ============================================================
@@ -233,6 +240,7 @@ select public.assert_count('driver B: trip via own segment + own trip', 2, 'sele
 select public.assert_count('driver B: segments of own trips', 3, 'select count(*) from public.trip_segments');
 select public.assert_count('driver B: expenses of own trips', 2, 'select count(*) from public.trip_expenses');
 select public.assert_count('driver B: cargo of own trips', 2, 'select count(*) from public.trip_cargo');
+select public.assert_count('driver B: routes of own trips', 2, 'select count(*) from public.trip_routes');
 select public.assert_count('driver B: documents of own trips', 1, 'select count(*) from public.trip_documents');
 select public.assert_count('driver B: clients of own trips', 2, 'select count(*) from public.clients');
 select public.assert_count('driver B: contractors of own trips', 3, 'select count(*) from public.contractors');

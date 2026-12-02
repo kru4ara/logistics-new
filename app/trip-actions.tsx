@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { logAudit, diffFields } from '../lib/audit';
 import { geocode } from '../lib/geocode';
+import { fillRoutes } from '../lib/routing/fill';
 import { requireExpenseAccess, requireTripAccess } from '../lib/driver-access';
 import { getScope } from '../lib/scope';
 import { tripVisibleToScope } from '../lib/scope-rules';
@@ -465,6 +466,9 @@ export async function recalcTripCoords(tripId: string): Promise<{ success: boole
     summary: `Пересчёт координат рейса: ${startCoords ? 'старт OK' : 'старт fail'} · ${endCoords ? 'финиш OK' : 'финиш fail'}`,
   });
 
+  // Координаты сменились — маршрут по дорогам для карты пересчитываем сразу.
+  await fillRoutes(1, [tripId]);
+
   revalidatePath(`/trips/${tripId}`);
   revalidatePath('/map');
 
@@ -549,6 +553,9 @@ export async function recalcAllTripsCoords(
 
   revalidatePath('/trips');
   revalidatePath('/map');
+
+  // Маршруты по дорогам для этих заказов (одинаковые направления — один запрос).
+  await fillRoutes(MAX_RECALC_BATCH, tripIds);
 
   return { success: true, updated, failed };
 }

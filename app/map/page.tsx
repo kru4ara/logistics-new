@@ -8,6 +8,9 @@ import { fetchAll, fetchAllByIds } from '../../lib/fetch-all';
 import { deniedRedirect } from '../../lib/roles';
 import { getT } from '../../lib/i18n/server';
 import { cleanPoint, type MapTrip } from '../../lib/map-rules';
+import { parseLine, routeKey } from '../../lib/route-rules';
+import { getRoutingProvider } from '../../lib/routing';
+import { can } from '../../lib/roles';
 import MapExplorer from './MapExplorer';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +45,7 @@ export default async function MapPage() {
 
   // Справочник машин — admin, как в остальных разделах; маршрут — из сегментов.
   const admin = await createAdminClient();
-  const [{ data: segs }, { data: trucks }] = await Promise.all([
+  const [{ data: segs }, { data: trucks }, { data: roads }] = await Promise.all([
     tripIds.length
       ? fetchAllByIds(tripIds, (chunk) =>
           scoped
@@ -54,7 +57,15 @@ export default async function MapPage() {
     truckIds.length
       ? fetchAllByIds(truckIds, (chunk) => admin.from('trucks').select('id, registration_number').in('id', chunk))
       : Promise.resolve({ data: [] as any[] }),
+    // Маршруты по дорогам видны тем, кто видит заказ (RLS наследуется от trips).
+    // Таблицы ещё нет (минуты между деплоем и миграцией) — просто дуги.
+    tripIds.length
+      ? fetchAllByIds(tripIds, (chunk) =>
+          scoped.from('trip_routes').select('trip_id, route_key, line, meters').in('trip_id', chunk),
+        ).then((r) => (r.error ? { data: [] as any[] } : r))
+      : Promise.resolve({ data: [] as any[] }),
   ]);
+  const roadBy = new Map((roads || []).map((x: any) => [x.trip_id as string, x]));
 
   const routeMap = buildRouteMap(segs || []);
   const plate = new Map((trucks || []).map((x: any) => [x.id, x.registration_number as string]));
@@ -64,6 +75,9 @@ export default async function MapPage() {
     if (startLat == null) return [];
     const [endLat, endLng] = cleanPoint(r.end_lat, r.end_lng);
     const route = routeMap.get(r.id);
+    const road = roadBy.get(r.id);
+    // Линия годится, только если координаты заказа с тех пор не менялись.
+    const roadOk = road && road.route_key === routeKey(startLat, startLng, endLat, endLng);
     const client = Array.isArray(r.clients) ? r.clients[0]?.name : r.clients?.name;
     return [{
       id: r.id,
@@ -83,10 +97,14 @@ export default async function MapPage() {
       from_country: route?.from_country || null,
       to_city: route?.to_city || null,
       to_country: route?.to_country || null,
+      road: roadOk ? parseLine(road.line) : null,
+      road_km: roadOk && road.meters ? Math.round(road.meters / 1000) : null,
     }];
   });
 
   // Начало сегодняшнего дня (UTC): период считается по датам, не по секундам.
   const today = Date.parse(new Date().toISOString().slice(0, 10));
-  return <MapExplorer trips={trips} now={today} />;
+  // Кнопка «Построить по дорогам» — офису и менеджеру, когда сервис маршрутов подключён.
+  const canBuildRoads = Boolean(getRoutingProvider()) && can(role, 'trips.editAny');
+  return <MapExplorer trips={trips} now={today} canBuildRoads={canBuildRoads} />;
 }

@@ -108,6 +108,7 @@ PostgREST отдаёт **не больше 1000 строк** на запрос �
 | Фактуры | `lib/invoicing/` — `InvoiceProvider`, `getInvoiceProvider()` (`INVOICING_PROVIDER`) | `fakturowo`, `fakturownia` |
 | GPS | `lib/gps/` — `GpsProvider`, `getGpsProvider()` (`GPS_PROVIDER`); расчёт пробега и топлива — `lib/gps/metrics.ts` | `logisat` |
 | KSeF (входящие) | `lib/ksef/` — напрямую, токен только на чтение | — |
+| Маршруты по дорогам (карта) | `lib/routing/` — `RoutingProvider`, `getRoutingProvider()` (`ROUTING_PROVIDER`, ключ `GEOAPIFY_API_KEY`); кэш — таблица `trip_routes`, достройка — `lib/routing/fill.ts` (кнопка на `/map`, крон `/api/cron/routes`) | `geoapify` (режим truck) |
 | Почта (письма клиентам) | `lib/mail/` — `MailProvider`, `getMailProvider()` (`MAIL_PROVIDER`) | `smtp` (ящик компании) |
 | Банковские выписки | `lib/bank/` — PDF → строки (`pdf-text.ts`, unpdf) → разбор банка (`pko-rules.ts`) или MT940 (`mt940-rules.ts`, кодировка Windows-1250/UTF-8) → `ParsedStatement` → вид операции и сопоставление (`match-rules.ts`) → решение (`apply.ts`, с отменой) | `pko` (PKO BP, «Wyciąg» PDF), `mt940` (любой банк, стандарт ZBP) |
 
