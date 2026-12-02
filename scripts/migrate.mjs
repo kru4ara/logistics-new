@@ -31,7 +31,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { versionOf, checksum, planMigrations, explainDbUrl } from './migrate-plan.mjs';
+import { versionOf, checksum, planMigrations, explainDbUrl, parseTenants } from './migrate-plan.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATIONS_DIR = join(ROOT, 'supabase', 'migrations');
@@ -164,7 +164,7 @@ async function main() {
   }
   const files = loadFiles();
   const targets = opts.all
-    ? JSON.parse(readFileSync(resolve(opts.all), 'utf8'))
+    ? parseTenants(readFileSync(resolve(opts.all), 'utf8'))
     : [{ name: 'база', url: process.env.DATABASE_URL }];
   if (targets.some((t) => !t.url)) throw new Error('Нет строки подключения: DATABASE_URL=… или --all tenants.json');
   for (const t of targets) {

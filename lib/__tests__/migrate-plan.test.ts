@@ -73,3 +73,30 @@ describe('строка подключения: понятная причина �
     for (const u of ['postgresql://postgres.abc:p#ss@h:5432/postgres']) expect(explainDbUrl(u)).not.toContain('p#ss');
   });
 });
+
+describe('parseTenants — список баз из TENANTS_JSON, как его обычно вставляют', async () => {
+  // @ts-expect-error — .mjs без типов
+  const { parseTenants } = await import('../../scripts/migrate-plan.mjs');
+  const u = 'postgresql://u:p@h:5432/d';
+  const u2 = 'postgresql://x:y@h2:6543/d';
+  const urls = (v: string) => parseTenants(v).map((t: { url: string }) => t.url);
+
+  it('основной вид — список объектов', () => {
+    expect(parseTenants(JSON.stringify([{ name: 'a', url: u }, { name: 'b', url: u2 }]))).toEqual([{ name: 'a', url: u }, { name: 'b', url: u2 }]);
+  });
+  it('одна база без скобок, обёртка tenants, словарь имя → строка', () => {
+    expect(urls(JSON.stringify({ name: 'a', url: u }))).toEqual([u]);
+    expect(urls(JSON.stringify({ tenants: [{ name: 'a', url: u }] }))).toEqual([u]);
+    expect(parseTenants(JSON.stringify({ prod: u, demo: u2 }))).toEqual([{ name: 'prod', url: u }, { name: 'demo', url: u2 }]);
+  });
+  it('JSON в кавычках, строки подключения подряд, пробелы вокруг', () => {
+    expect(urls(JSON.stringify(JSON.stringify([{ name: 'a', url: u }])))).toEqual([u]);
+    expect(urls(`${u}\n${u2}`)).toEqual([u, u2]);
+    expect(urls(`  [{"name":"a","url":" ${u} "}]\n`)).toEqual([u]);
+  });
+  it('мусор — понятная ошибка без значения секрета', () => {
+    expect(() => parseTenants('{oops postgresql://secret')).toThrow(/не JSON/);
+    expect(() => parseTenants('{oops postgresql://secret')).not.toThrow(/secret/);
+    expect(() => parseTenants('[]')).toThrow(/пуст или не список/);
+  });
+});

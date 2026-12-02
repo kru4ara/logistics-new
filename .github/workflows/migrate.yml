@@ -21,12 +21,13 @@ name: Migrations
 #   вручную    — Actions → Migrations → Run workflow: «только план» (dry run) или применить.
 
 on:
+  # Скрипт и сценарий — тоже: после их правки недостающие миграции догоняются сами.
   pull_request:
     branches: [master]
-    paths: ['supabase/migrations/**']
+    paths: ['supabase/migrations/**', 'scripts/migrate*.mjs', '.github/workflows/migrate.yml']
   push:
     branches: [master]
-    paths: ['supabase/migrations/**']
+    paths: ['supabase/migrations/**', 'scripts/migrate*.mjs', '.github/workflows/migrate.yml']
   workflow_dispatch:
     inputs:
       dry_run:
