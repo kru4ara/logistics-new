@@ -100,3 +100,14 @@ describe('parseTenants — список баз из TENANTS_JSON, как его 
     expect(() => parseTenants('[]')).toThrow(/пуст или не список/);
   });
 });
+
+describe('connectHint — подсказка к ошибке подключения', async () => {
+  // @ts-expect-error — .mjs без типов
+  const { connectHint } = await import('../../scripts/migrate-plan.mjs');
+  it('неверный пароль, пользователь пулера, IPv6-адрес; прочее — без подсказки', () => {
+    expect(connectHint({ code: '28P01', message: 'password authentication failed for user "postgres"' })).toMatch(/Reset database password/);
+    expect(connectHint({ message: 'Tenant or user not found' })).toMatch(/postgres\.<ref/);
+    expect(connectHint({ code: 'ENETUNREACH', message: 'connect ENETUNREACH 2a05:…' })).toMatch(/Session pooler/);
+    expect(connectHint({ message: 'syntax error' })).toBeNull();
+  });
+});
