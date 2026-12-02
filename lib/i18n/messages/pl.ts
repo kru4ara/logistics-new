@@ -1442,6 +1442,13 @@ export const pl: Messages = {
     lastRead: 'Ostatni odczyt: {date}',
     deleteConfirm: 'Usunąć przypomnienie „{title}”?',
   },
+  search: {
+    placeholder: 'Zacznij pisać: nazwa, miasto, kod…',
+    clear: 'Wyczyść',
+    nothing: 'Nic nie znaleziono',
+    more: 'Pokazano pierwsze 50 — zawęź wyszukiwanie',
+    list: 'Szukaj: nazwa, miasto, kod…',
+  },
   mapx: {
     roadsBuild: 'Wyznacz trasy po drogach ({n})',
     roadsBuilding: 'Wyznaczamy trasy…',

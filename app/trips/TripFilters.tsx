@@ -1,5 +1,6 @@
 'use client';
 
+import SearchSelect from '../components/SearchSelect';
 import { useRouter } from 'next/navigation';
 import { User, Truck, Calendar, ArrowUpDown, Package } from 'lucide-react';
 import { useT } from '../components/I18nProvider';
@@ -56,16 +57,14 @@ export default function TripFilters({
             <div className="text-[11px] uppercase tracking-wide text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
               <User className="w-3.5 h-3.5" /> {t('trips.filterClient')}
             </div>
-            <select aria-label={t('trips.filterClient')}
+            <SearchSelect ariaLabel={t('trips.filterClient')}
               className="input text-sm py-2"
               value={currentClient || ''}
-              onChange={(e) => updateParam('client', e.target.value || null)}
-            >
-              <option value="">{t('trips.allClients')}</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>{c.label}</option>
-              ))}
-            </select>
+              onChange={(v) => updateParam('client', v || null)}
+              options={clients.map((c) => ({ value: c.id, label: c.label }))}
+              emptyLabel={t('trips.allClients')}
+              placeholder={t('trips.allClients')}
+            />
           </div>
         )}
 

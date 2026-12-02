@@ -1,5 +1,7 @@
 'use client';
 
+import SearchSelect from '../../components/SearchSelect';
+import { locationOption } from '../../../lib/search-rules';
 import { MapPin, Flag, Wand2 } from 'lucide-react';
 import type { Location, CargoOption, Addr } from './types';
 import { useT } from '../../components/I18nProvider';
@@ -70,24 +72,11 @@ export default function SegmentAddressBlock({
 
       <div>
         <label className={labelClass}>{t('addr.fromDirectory')}</label>
-        <select
-          onChange={(e) => {
-            onFillFromLocation(e.target.value);
-            e.target.value = '';
-          }}
-          className={`w-full rounded-lg border-2 border-dashed px-3 py-2.5 text-base text-slate-900 font-medium focus:outline-none focus:ring-2 transition-all
+        <SearchSelect resetOnPick onChange={onFillFromLocation} options={locations.map(locationOption)}
+            placeholder={t('addr.pickLocation')} className={`w-full rounded-lg border-2 border-dashed px-3 py-2.5 text-base text-slate-900 font-medium focus:outline-none focus:ring-2 transition-all
             ${color === 'green' 
               ? 'border-green-300 bg-green-50 focus:ring-green-500 focus:border-green-500' 
-              : 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500'}`}
-          defaultValue=""
-        >
-          <option value="">{t('addr.pickLocation')}</option>
-          {locations.map((loc) => (
-            <option key={loc.id} value={loc.id}>
-              {loc.name} {loc.city ? `· ${loc.city}` : ''}
-            </option>
-          ))}
-        </select>
+              : 'border-red-300 bg-red-50 focus:ring-red-500 focus:border-red-500'}`} />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
