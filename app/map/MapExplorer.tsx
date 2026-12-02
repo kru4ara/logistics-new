@@ -1,7 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ArrowRight, Map as MapIcon, MapPin, Search, X } from 'lucide-react';
+import { useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { buildMapRoutes } from './actions';
+import { ArrowRight, Map as MapIcon, MapPin, Route, Search, X } from 'lucide-react';
 import { useT } from '../components/I18nProvider';
 import { formatDate, formatEur } from '../../lib/i18n/format';
 import { tripStatusKey } from '../../lib/i18n/labels';
@@ -13,8 +15,22 @@ import MapCanvas from './MapViewWrapper';
 
 const PERIOD_KEY = { '30': 'mapx.p30', '90': 'mapx.p90', '365': 'mapx.p365', all: 'mapx.pAll' } as const;
 
-export default function MapExplorer({ trips, now }: { trips: MapTrip[]; now: number }) {
+export default function MapExplorer({ trips, now, canBuildRoads = false }: { trips: MapTrip[]; now: number; canBuildRoads?: boolean }) {
   const { t, locale } = useT();
+  const router = useRouter();
+  const [building, startBuild] = useTransition();
+  const [buildMsg, setBuildMsg] = useState<string | null>(null);
+  const noRoad = useMemo(() => trips.filter((tr) => hasRoute(tr) && !tr.road).length, [trips]);
+  const buildRoads = () =>
+    startBuild(async () => {
+      const r = await buildMapRoutes();
+      setBuildMsg(
+        r.ok
+          ? t('mapx.roadsDone', { n: r.built + r.reused, left: r.left }) + (r.failed ? ' ' + t('mapx.roadsFailed', { n: r.failed }) : '')
+          : t('mapx.roadsError'),
+      );
+      router.refresh();
+    });
   const [period, setPeriod] = useState<MapPeriod>(DEFAULT_PERIOD);
   const [statuses, setStatuses] = useState<Set<string>>(() => new Set(MAP_STATUSES));
   const [lane, setLane] = useState<string | null>(null);
@@ -140,6 +156,19 @@ export default function MapExplorer({ trips, now }: { trips: MapTrip[]; now: num
             <Kpi label={t('mapx.revenue')} value={formatEur(totals.revenue)} />
             <Kpi label={t('mapx.countries')} value={String(totals.countries)} />
           </div>
+
+          {canBuildRoads && noRoad > 0 && (
+            <button
+              type="button"
+              onClick={buildRoads}
+              disabled={building}
+              className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              <Route className="w-4 h-4 text-brand-600" strokeWidth={2.2} />
+              {building ? t('mapx.roadsBuilding') : t('mapx.roadsBuild', { n: noRoad })}
+            </button>
+          )}
+          {buildMsg && <p className="mt-2 text-xs text-slate-500">{buildMsg}</p>}
         </div>
 
         <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">

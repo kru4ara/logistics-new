@@ -73,7 +73,11 @@ export default function MapView({ trips, selectedId, hoveredId, onSelect, fitKey
   const focus = hoveredId ?? selectedId;
   const selected = useMemo(() => trips.find((t) => t.id === selectedId) ?? null, [trips, selectedId]);
   const arcs = useMemo(
-    () => trips.filter(hasRoute).map((t) => ({ trip: t, pts: arcPoints([t.start_lat!, t.start_lng!], [t.end_lat!, t.end_lng!]) })),
+    () => trips.filter(hasRoute).map((t) => ({
+      trip: t,
+      // По дорогам, если маршрут посчитан; иначе — дуга «откуда → куда».
+      pts: t.road ?? arcPoints([t.start_lat!, t.start_lng!], [t.end_lat!, t.end_lng!]),
+    })),
     [trips],
   );
   const fitRerender = useRef<(() => void) | null>(null);
@@ -118,6 +122,8 @@ export default function MapView({ trips, selectedId, hoveredId, onSelect, fitKey
                 weight: on ? 5 : 2.5,
                 opacity: dim ? 0.15 : on ? 1 : 0.65,
                 lineCap: 'round',
+                lineJoin: 'round',
+                dashArray: trip.road ? undefined : '6 6',
               }}
               eventHandlers={{ click: () => onSelect(trip.id) }}
             >
@@ -229,6 +235,7 @@ function TripCard({ trip, labels, locale }: { trip: MapTrip; labels: MapCanvasPr
         <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
           {trip.revenue_eur ? formatEur(trip.revenue_eur) : ''}
           {trip.truck && <span style={{ fontWeight: 500, color: '#64748b' }}> {trip.revenue_eur ? '· ' : ''}{trip.truck}</span>}
+          {trip.road_km != null && <span style={{ fontWeight: 500, color: '#64748b' }}> · {trip.road_km.toLocaleString(locale)} km</span>}
         </span>
         <a href={`/trips/${trip.id}`} style={{ color: '#4f46e5', fontWeight: 600, fontSize: 12 }}>
           {labels.openTrip} →

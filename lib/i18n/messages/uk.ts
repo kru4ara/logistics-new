@@ -1443,6 +1443,11 @@ export const uk: Messages = {
     deleteConfirm: 'Видалити нагадування «{title}»?',
   },
   mapx: {
+    roadsBuild: 'Побудувати маршрути дорогами ({n})',
+    roadsBuilding: 'Будуємо маршрути…',
+    roadsDone: 'Готово: {n} дорогами, залишилось {left}.',
+    roadsFailed: 'Не побудовано: {n}.',
+    roadsError: 'Сервіс маршрутів не підключено.',
     title: 'Карта рейсів',
     subtitle: 'Куди їздимо і що веземо — за вибраний період',
     p30: '30 днів',

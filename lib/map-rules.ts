@@ -35,6 +35,10 @@ export type MapTrip = {
   from_country: string | null;
   to_city: string | null;
   to_country: string | null;
+  /** Линия по дорогам [lat, lng] (кэш trip_routes); нет — рисуется дуга. */
+  road?: [number, number][] | null;
+  /** Длина маршрута по дорогам, км. */
+  road_km?: number | null;
 };
 
 const DAY = 86_400_000;

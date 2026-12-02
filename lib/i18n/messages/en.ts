@@ -1443,6 +1443,11 @@ export const en: Messages = {
     deleteConfirm: 'Delete reminder “{title}”?',
   },
   mapx: {
+    roadsBuild: 'Build road routes ({n})',
+    roadsBuilding: 'Building routes…',
+    roadsDone: 'Done: {n} by road, {left} left.',
+    roadsFailed: 'Not built: {n}.',
+    roadsError: 'Routing service is not connected.',
     title: 'Trips map',
     subtitle: 'Where we drive and what we haul — for the selected period',
     p30: '30 days',
