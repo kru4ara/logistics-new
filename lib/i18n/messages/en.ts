@@ -1447,7 +1447,7 @@ export const en: Messages = {
     roadsBuilding: 'Building routes…',
     roadsDone: 'Done: {n} by road, {left} left.',
     roadsFailed: 'Not built: {n}.',
-    roadsError: 'Routing service is not connected.',
+    roadsError: 'Could not build routes. Try again later.',
     title: 'Trips map',
     subtitle: 'Where we drive and what we haul — for the selected period',
     p30: '30 days',

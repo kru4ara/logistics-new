@@ -1,4 +1,4 @@
-import type { RoutingProvider, RoadRoute } from './types';
+import type { RoutingProvider, RoadRoute, GeoPoint } from './types';
 import type { LatLng } from '../route-rules';
 
 // Geoapify Routing API (OpenStreetMap), режим truck. Ключ — GEOAPIFY_API_KEY.
@@ -33,6 +33,16 @@ export function parseGeoapify(json: unknown): RoadRoute | null {
   return { line, meters: n(f.properties?.distance), seconds: n(f.properties?.time) };
 }
 
+/** Ответ геокодера (format=json) → точка. */
+export function parseGeoapifyGeocode(json: unknown): GeoPoint | null {
+  const r = (json as { results?: { lat?: unknown; lon?: unknown; result_type?: string }[] })?.results?.[0];
+  if (!r) return null;
+  const lat = Number(r.lat);
+  const lng = Number(r.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, precise: ['building', 'street', 'amenity'].includes(String(r.result_type)) };
+}
+
 export const geoapify: RoutingProvider = {
   id: 'geoapify',
   name: 'Geoapify',
@@ -43,7 +53,7 @@ export const geoapify: RoutingProvider = {
     const waypoints = points.map(([lat, lng]) => `${lat},${lng}`).join('|');
     const url = `${base}/v1/routing?waypoints=${encodeURIComponent(waypoints)}&mode=truck&apiKey=${encodeURIComponent(key)}`;
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
       if (!res.ok) {
         console.error('[routing] geoapify', res.status, (await res.text()).slice(0, 200));
         return null;
@@ -51,6 +61,26 @@ export const geoapify: RoutingProvider = {
       return parseGeoapify(await res.json());
     } catch (e) {
       console.error('[routing] geoapify error:', e);
+      return null;
+    }
+  },
+  async geocode(text, iso) {
+    const key = process.env.GEOAPIFY_API_KEY;
+    if (!key || !text.trim()) return null;
+    const base = process.env.GEOAPIFY_API_URL || 'https://api.geoapify.com';
+    const url =
+      `${base}/v1/geocode/search?text=${encodeURIComponent(text)}&format=json&limit=1` +
+      (iso ? `&filter=countrycode:${encodeURIComponent(iso)}` : '') +
+      `&apiKey=${encodeURIComponent(key)}`;
+    try {
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) {
+        console.error('[geocode] geoapify', res.status);
+        return null;
+      }
+      return parseGeoapifyGeocode(await res.json());
+    } catch (e) {
+      console.error('[geocode] geoapify error:', e);
       return null;
     }
   },

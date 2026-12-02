@@ -12,5 +12,5 @@ export async function buildMapRoutes(): Promise<{ ok: boolean; built: number; re
   await requireCapability('trips.editAny');
   const r = await fillRoutes(BUILD_LIMIT);
   revalidatePath('/map');
-  return { ok: r.configured, built: r.built, reused: r.reused, failed: r.failed, left: r.left };
+  return { ok: r.configured && r.failed >= 0, built: r.built, reused: r.reused, failed: r.failed, left: r.left };
 }

@@ -2,11 +2,15 @@ import 'server-only';
 import { getCompany } from './company';
 import { createClient } from './supabase/admin';
 import { isGps, normAddress, streetQuery } from './geo-rules';
+import { getRoutingProvider } from './routing';
 /**
  * Единая функция геокодирования через Nominatim.
  *
  * Приоритет поиска:
  *   0. точка из справочника «Локации» с координатами (тот же адрес) — точно
+ *   0.5 картографический сервис компании (lib/routing/, если умеет искать адреса):
+ *       адрес целиком, затем индекс + город
+ *   дальше — Nominatim (запасной, без ключа):
  *   1. улица с номером + город + страна (до здания)
  *   2. postal_code + country (центр почтового района)
  *   3. city + country
@@ -78,10 +82,14 @@ async function nominatimSearch(
 
   try {
     const res = await fetch(url, {
+      cache: 'no-store',
       // Nominatim требует контакт в User-Agent — e-mail компании из настроек.
       headers: { 'User-Agent': `LogisticsCRM/1.0 (${(await getCompany()).email || 'no-contact'})` },
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.error('[geocode] nominatim status', res.status);
+      return null;
+    }
 
     const data = await res.json();
     if (Array.isArray(data) && data.length > 0) {
@@ -141,6 +149,20 @@ export async function geocode(
   // 0. Справочник с точными координатами
   const fromDirectory = await directoryPoint(country, address, postalCode);
   if (fromDirectory) return fromDirectory;
+
+  // 0.5 Картографический сервис компании (ключ в проекте) — надёжнее публичного Nominatim
+  const maps = getRoutingProvider();
+  if (maps?.geocode) {
+    const place = [cleanedPostal, cleanedCity].filter(Boolean).join(' ');
+    const street = streetQuery(address);
+    const full = [street, place, country].filter(Boolean).join(', ');
+    const r = await maps.geocode(full, iso);
+    if (r) return { lat: r.lat, lng: r.lng };
+    if (street && place) {
+      const r2 = await maps.geocode(`${place}, ${country}`, iso);
+      if (r2) return { lat: r2.lat, lng: r2.lng };
+    }
+  }
 
   // 1. Улица с номером — до здания (поиск по полям, а не одной строкой)
   const street = streetQuery(address);

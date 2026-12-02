@@ -25,7 +25,7 @@ export default function MapExplorer({ trips, now, canBuildRoads = false }: { tri
     startBuild(async () => {
       const r = await buildMapRoutes();
       setBuildMsg(
-        r.ok
+        r.ok && r.failed >= 0
           ? t('mapx.roadsDone', { n: r.built + r.reused, left: r.left }) + (r.failed ? ' ' + t('mapx.roadsFailed', { n: r.failed }) : '')
           : t('mapx.roadsError'),
       );

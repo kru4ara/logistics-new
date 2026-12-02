@@ -1447,7 +1447,7 @@ export const pl: Messages = {
     roadsBuilding: 'Wyznaczamy trasy…',
     roadsDone: 'Gotowe: {n} po drogach, zostało {left}.',
     roadsFailed: 'Nie wyznaczono: {n}.',
-    roadsError: 'Serwis tras nie jest podłączony.',
+    roadsError: 'Nie udało się wyznaczyć tras. Spróbuj później.',
     title: 'Mapa kursów',
     subtitle: 'Dokąd jeździmy i co wozimy — w wybranym okresie',
     p30: '30 dni',
