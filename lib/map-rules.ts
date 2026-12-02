@@ -58,8 +58,20 @@ export function inPeriod(t: Pick<MapTrip, 'status' | 'start_date' | 'end_date'>,
   return ms != null && ms >= now - Number(period) * DAY;
 }
 
-export const hasRoute = (t: MapTrip) =>
-  t.start_lat != null && t.start_lng != null && t.end_lat != null && t.end_lng != null;
+/**
+ * Настоящая точка: есть обе координаты и это не (0, 0). Нули — метка «неизвестно»
+ * из старого импорта экспедирования; на карте это точка в Атлантике у Африки,
+ * она растягивала общий вид на полмира.
+ */
+export const validPoint = (lat: number | null | undefined, lng: number | null | undefined): boolean =>
+  lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0);
+
+/** Координаты без «нулевой» точки: (0, 0) → null. */
+export function cleanPoint(lat: number | null, lng: number | null): [number | null, number | null] {
+  return validPoint(lat, lng) ? [Number(lat), Number(lng)] : [null, null];
+}
+
+export const hasRoute = (t: MapTrip) => validPoint(t.start_lat, t.start_lng) && validPoint(t.end_lat, t.end_lng);
 
 export function filterTrips(trips: MapTrip[], period: MapPeriod, statuses: ReadonlySet<string>, now: number): MapTrip[] {
   return trips

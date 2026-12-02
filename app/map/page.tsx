@@ -7,7 +7,7 @@ import { getScope, applyTripScope } from '../../lib/scope';
 import { fetchAll, fetchAllByIds } from '../../lib/fetch-all';
 import { deniedRedirect } from '../../lib/roles';
 import { getT } from '../../lib/i18n/server';
-import type { MapTrip } from '../../lib/map-rules';
+import { cleanPoint, type MapTrip } from '../../lib/map-rules';
 import MapExplorer from './MapExplorer';
 
 export const dynamic = 'force-dynamic';
@@ -59,17 +59,20 @@ export default async function MapPage() {
   const routeMap = buildRouteMap(segs || []);
   const plate = new Map((trucks || []).map((x: any) => [x.id, x.registration_number as string]));
 
-  const trips: MapTrip[] = rows.map((r) => {
+  const trips: MapTrip[] = rows.flatMap((r) => {
+    const [startLat, startLng] = cleanPoint(r.start_lat, r.start_lng);
+    if (startLat == null) return [];
+    const [endLat, endLng] = cleanPoint(r.end_lat, r.end_lng);
     const route = routeMap.get(r.id);
     const client = Array.isArray(r.clients) ? r.clients[0]?.name : r.clients?.name;
-    return {
+    return [{
       id: r.id,
       trip_number: r.trip_number,
       status: r.status,
-      start_lat: r.start_lat,
-      start_lng: r.start_lng,
-      end_lat: r.end_lat,
-      end_lng: r.end_lng,
+      start_lat: startLat,
+      start_lng: startLng,
+      end_lat: endLat,
+      end_lng: endLng,
       start_date: r.start_date,
       end_date: r.end_date,
       revenue_eur: r.revenue_eur,
@@ -80,7 +83,7 @@ export default async function MapPage() {
       from_country: route?.from_country || null,
       to_city: route?.to_city || null,
       to_country: route?.to_country || null,
-    };
+    }];
   });
 
   // Начало сегодняшнего дня (UTC): период считается по датам, не по секундам.
