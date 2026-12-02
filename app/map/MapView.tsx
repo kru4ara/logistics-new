@@ -94,11 +94,13 @@ export default function MapView({ trips, selectedId, hoveredId, onSelect, fitKey
         style={{ height: '100%', width: '100%', background: '#f1f5f9' }}
         scrollWheelZoom
       >
+        {/* OpenStreetMap: без ключа (CARTO стал отдавать «API KEY REQUIRED»).
+            Приглушённые цвета — класс map-tiles-soft в globals.css. */}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-          subdomains="abcd"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
+          className="map-tiles-soft"
         />
         <ZoomBottomRight />
         <Viewport trips={trips} selected={selected} fitKey={fitKey} />

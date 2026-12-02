@@ -225,3 +225,6 @@
   .rtable tbody > tr > td[data-label] > * { text-align: right; }
   .rtable tbody > tr > td:last-child:not(:empty) { padding-top: 8px !important; }
 }
+
+/* Подложка карты рейсов: OpenStreetMap спокойнее — маршруты читаются лучше. */
+.leaflet-layer.map-tiles-soft { filter: saturate(0.35) brightness(1.06) contrast(0.92); }
