@@ -899,3 +899,44 @@ reset role;
 delete from public.trip_cargo where id = 'a0a0a0a0-0000-4000-8000-000000000003';
 update public.trips set group_id = null where id in ('a0a0a0a0-0000-4000-8000-000000000001', 'a0a0a0a0-0000-4000-8000-000000000002');
 delete from public.trips where id in ('a0a0a0a0-0000-4000-8000-000000000001', 'a0a0a0a0-0000-4000-8000-000000000002');
+
+-- ============================================================
+-- ТОПЛИВО (055): остаток на старте следующего рейса пересчитывается сам
+-- ============================================================
+-- Машина: три рейса подряд (…11 → …12 → …13). Старт …12 взят из остатка …11 (62),
+-- старт …13 — из остатка …12. Заправка 550 л задним числом к 9101 должна
+-- поднять старт 9102 до 612 и дальше по цепочке. Старт, введённый вручную
+-- (не равен остатку предыдущего), не трогаем.
+reset role;
+insert into public.trucks (id, registration_number) values ('b0b0b0b0-0000-4000-8000-000000000001', 'FUEL-TEST');
+-- Номера рейсов раздаёт перенумерация по датам (trg_trip_renumber) — порядок задаём датами.
+insert into public.trips (id, truck_id, status, start_date, end_date, start_fuel_level, actual_liters) values
+  ('b0b0b0b0-0000-4000-8000-000000000011', 'b0b0b0b0-0000-4000-8000-000000000001', 'invoiced',  '2030-01-01', '2030-01-03', 180.5, 118.5),
+  ('b0b0b0b0-0000-4000-8000-000000000012', 'b0b0b0b0-0000-4000-8000-000000000001', 'completed', '2030-01-04', '2030-01-06', 62, 50),
+  ('b0b0b0b0-0000-4000-8000-000000000013', 'b0b0b0b0-0000-4000-8000-000000000001', 'active',    '2030-01-07', null, 12, null);
+-- Номер получает рейс с участком «наша машина» (тягач + водитель).
+insert into public.trip_segments (trip_id, position, executor_type, truck_id, driver_id)
+select id, 1, 'us', 'b0b0b0b0-0000-4000-8000-000000000001', 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+  from public.trips where truck_id = 'b0b0b0b0-0000-4000-8000-000000000001';
+insert into public.trip_expenses (id, trip_id, category, liters, amount_eur) values
+  ('b0b0b0b0-0000-4000-8000-000000000021', 'b0b0b0b0-0000-4000-8000-000000000011', 'fuel', 550, 470);
+select public.assert_count('fuel: refuel lifts next start', 1,
+  $q$select count(*) from public.trips where id = 'b0b0b0b0-0000-4000-8000-000000000012' and start_fuel_level = 612$q$);
+select public.assert_count('fuel: cascade reaches the trip after', 1,
+  $q$select count(*) from public.trips where id = 'b0b0b0b0-0000-4000-8000-000000000013' and start_fuel_level = 562$q$);
+
+-- Ручной замер на …13 — следующие изменения его не трогают.
+update public.trips set start_fuel_level = 400 where id = 'b0b0b0b0-0000-4000-8000-000000000013';
+update public.trips set actual_liters = 60 where id = 'b0b0b0b0-0000-4000-8000-000000000012';
+select public.assert_count('fuel: manual start is kept', 1,
+  $q$select count(*) from public.trips where id = 'b0b0b0b0-0000-4000-8000-000000000013' and start_fuel_level = 400$q$);
+
+-- Удаление заправки возвращает цепочку назад (…13 — ручной, остаётся).
+delete from public.trip_expenses where id = 'b0b0b0b0-0000-4000-8000-000000000021';
+select public.assert_count('fuel: delete refuel rolls back next start', 1,
+  $q$select count(*) from public.trips where id = 'b0b0b0b0-0000-4000-8000-000000000012' and start_fuel_level = 62$q$);
+
+delete from public.trip_segments where truck_id = 'b0b0b0b0-0000-4000-8000-000000000001';
+delete from public.trips where truck_id = 'b0b0b0b0-0000-4000-8000-000000000001';
+delete from public.trucks where id = 'b0b0b0b0-0000-4000-8000-000000000001';
+set role anon;
