@@ -22,10 +22,15 @@ export async function fillRoutes(limit: number, tripIds?: string[]): Promise<Fil
   if (tripIds?.length) q = q.in('id', tripIds);
   const [{ data: trips, error }, { data: routes, error: rErr }] = await Promise.all([
     fetchAll(q),
-    fetchAll(supabase.from('trip_routes').select('trip_id, route_key, line, meters, seconds, provider')),
+    // У trip_routes нет колонки id — порядок страниц по trip_id.
+    fetchAll(supabase.from('trip_routes').select('trip_id, route_key, line, meters, seconds, provider'), { tieBreaker: 'trip_id' }),
   ]);
-  // Миграции ещё нет (минуты между деплоем и миграцией) — тихо выходим.
-  if (error || rErr) return res;
+  // Миграции ещё нет (минуты между деплоем и миграцией) — выходим, но с записью в лог.
+  if (error || rErr) {
+    console.error('[routing] fill: load failed', error?.message, rErr?.message);
+    res.failed = -1;
+    return res;
+  }
 
   const byTrip = new Map((routes ?? []).map((r) => [r.trip_id as string, r]));
   const byKey = new Map((routes ?? []).map((r) => [r.route_key as string, r]));

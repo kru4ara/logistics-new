@@ -62,6 +62,7 @@ export default async function MapPage() {
     tripIds.length
       ? fetchAllByIds(tripIds, (chunk) =>
           scoped.from('trip_routes').select('trip_id, route_key, line, meters').in('trip_id', chunk),
+          { tieBreaker: 'trip_id' },
         ).then((r) => (r.error ? { data: [] as any[] } : r))
       : Promise.resolve({ data: [] as any[] }),
   ]);

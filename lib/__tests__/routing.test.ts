@@ -75,3 +75,15 @@ describe('geoapify', () => {
     expect(await geoapify.route([[52, 21], [52.1, 23]])).toBeNull();
   });
 });
+
+describe('geoapify geocode', () => {
+  it('ответ → точка, точность по типу результата', async () => {
+    const { parseGeoapifyGeocode } = await import('../routing/geoapify');
+    expect(parseGeoapifyGeocode({ results: [{ lat: 52.1, lon: 23.6, result_type: 'building' }] }))
+      .toEqual({ lat: 52.1, lng: 23.6, precise: true });
+    expect(parseGeoapifyGeocode({ results: [{ lat: 52.1, lon: 23.6, result_type: 'postcode' }] }))
+      .toEqual({ lat: 52.1, lng: 23.6, precise: false });
+    expect(parseGeoapifyGeocode({ results: [] })).toBeNull();
+    expect(parseGeoapifyGeocode({ results: [{ lat: 'x', lon: 1 }] })).toBeNull();
+  });
+});
