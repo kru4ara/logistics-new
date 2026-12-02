@@ -65,3 +65,14 @@ describe('карта: дуга маршрута', () => {
     expect(arcPoints([1, 1], [1, 1])).toEqual([[1, 1], [1, 1]]);
   });
 });
+
+describe('карта: нулевые координаты', () => {
+  it('(0, 0) — «неизвестно», не точка; маршрута нет', async () => {
+    const { validPoint, cleanPoint, hasRoute } = await import('../map-rules');
+    expect(validPoint(0, 0)).toBe(false);
+    expect(validPoint(null, 21)).toBe(false);
+    expect(validPoint(0, 21)).toBe(true);
+    expect(cleanPoint(0, 0)).toEqual([null, null]);
+    expect(hasRoute(trip({ end_lat: 0, end_lng: 0 }))).toBe(false);
+  });
+});
