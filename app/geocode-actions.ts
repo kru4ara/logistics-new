@@ -108,16 +108,17 @@ export async function createCargoWithTrip(formData: FormData) {
   if (!label) throw new Error(t('cargo.needName'));
 
   // ---- Геокодинг ----
-  const fromCoords = await geocode(fromCity, fromCountry, fromPostalCode);
-  const toCoords = await geocode(toCity, toCountry, toPostalCode);
+  const fromCoords = await geocode(fromCity, fromCountry, fromPostalCode, fromAddress);
+  const toCoords = await geocode(toCity, toCountry, toPostalCode, toAddress);
   const customsCoords = customsCity || customsCountry
-    ? await geocode(customsCity, customsCountry, customsPostalCode)
+    ? await geocode(customsCity, customsCountry, customsPostalCode, customsAddress)
     : null;
 
-  const startLat = fromCoords?.lat ?? 0;
-  const startLng = fromCoords?.lng ?? 0;
-  const endLat = toCoords?.lat ?? 0;
-  const endLng = toCoords?.lng ?? 0;
+  // Не нашли — пусто (null), а не 0: (0, 0) — реальная точка в океане.
+  const startLat = fromCoords?.lat ?? null;
+  const startLng = fromCoords?.lng ?? null;
+  const endLat = toCoords?.lat ?? null;
+  const endLng = toCoords?.lng ?? null;
 
   // ---- Фрахт в EUR (для отчётов) ----
   const revenueEur = await toEur(supabase, freightAmount, freightCurrency, dateForRate);

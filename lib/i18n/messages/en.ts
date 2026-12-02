@@ -818,6 +818,9 @@ export const en: Messages = {
     editTitle: 'Edit carrier',
   },
   loc: {
+    gps: 'Coordinates (GPS)',
+    gpsHint: 'Paste from Google Maps: right-click the spot → coordinates. Map routes will point exactly here.',
+    gpsInvalid: 'Coordinates not recognised. Example: 52.131200, 23.590100',
     add: 'Add location',
     empty: 'No locations yet',
     emptyHint: 'Add common addresses so you don’t have to type them every time',

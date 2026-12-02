@@ -6,12 +6,17 @@ import { redirect } from 'next/navigation';
 import { logAudit, diffFields } from '../../lib/audit';
 import { requireCapability } from '../../lib/require-office';
 import { getT } from '../../lib/i18n/server';
+import { parseGps } from '../../lib/geo-rules';
 
 // ============================================================
 // Парсинг формы
 // ============================================================
 function parseLocationForm(formData: FormData) {
+  const gps = parseGps(formData.get('gps') as string);
   return {
+    gps_lat: gps && gps !== 'invalid' ? gps.lat : null,
+    gps_lng: gps && gps !== 'invalid' ? gps.lng : null,
+    gpsInvalid: gps === 'invalid',
     name: (formData.get('name') as string)?.trim() || '',
     type: (formData.get('type') as string) || 'both',
     country: (formData.get('country') as string)?.trim() || null,
@@ -25,7 +30,7 @@ function parseLocationForm(formData: FormData) {
 
 const TRACKED_FIELDS = [
   'name', 'type', 'country', 'company_name',
-  'postal_code', 'city', 'address', 'contact_person',
+  'postal_code', 'city', 'address', 'contact_person', 'gps_lat', 'gps_lng',
 ] as const;
 
 // ============================================================
@@ -38,8 +43,9 @@ export async function createLocation(formData: FormData) {
   await requireCapability('locations.edit');
   const supabase = await createClient();
 
-  const data = parseLocationForm(formData);
+  const { gpsInvalid, ...data } = parseLocationForm(formData);
   if (!data.name) throw new Error(t('dir.nameRequired'));
+  if (gpsInvalid) throw new Error(t('loc.gpsInvalid'));
 
   const { data: created, error } = await supabase
     .from('locations')
@@ -72,12 +78,13 @@ export async function updateLocation(locationId: string, formData: FormData) {
   await requireCapability('locations.edit');
   const supabase = await createClient();
 
-  const data = parseLocationForm(formData);
+  const { gpsInvalid, ...data } = parseLocationForm(formData);
   if (!data.name) throw new Error(t('dir.nameRequired'));
+  if (gpsInvalid) throw new Error(t('loc.gpsInvalid'));
 
   const { data: before } = await supabase
     .from('locations')
-    .select('name, type, country, company_name, postal_code, city, address, contact_person')
+    .select('name, type, country, company_name, postal_code, city, address, contact_person, gps_lat, gps_lng')
     .eq('id', locationId)
     .maybeSingle();
 

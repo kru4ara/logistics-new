@@ -7,6 +7,7 @@ import SubmitButton from '../../../components/SubmitButton';
 import { ArrowLeft, MapPin, Globe, Save } from 'lucide-react';
 import { deniedRedirect } from '../../../../lib/roles';
 import { getT } from '../../../../lib/i18n/server';
+import { formatGps } from '../../../../lib/geo-rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -170,6 +171,20 @@ export default async function EditLocationPage({ params }: { params: Promise<{ i
                   defaultValue={location.address || ''}
                   className="input"
                 />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  {t('loc.gps')}
+                </label>
+                <input
+                  type="text"
+                  name="gps"
+                  inputMode="decimal"
+                  placeholder="52.131200, 23.590100"
+                  defaultValue={formatGps(location.gps_lat, location.gps_lng)}
+                  className="input font-mono"
+                />
+                <p className="text-xs text-slate-500 mt-1">{t('loc.gpsHint')}</p>
               </div>
             </div>
           </div>

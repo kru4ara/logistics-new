@@ -255,10 +255,12 @@ export async function updateTrip(tripId: string, formData: FormData) {
   const fromCountry = formData.get('from_country') as string;
   const fromPostalCode = formData.get('from_postal_code') as string;
   const fromCity = formData.get('from_city') as string;
+  const fromAddress = (formData.get('from_address') as string) || null;
 
   const toCountry = formData.get('to_country') as string;
   const toPostalCode = formData.get('to_postal_code') as string;
   const toCity = formData.get('to_city') as string;
+  const toAddress = (formData.get('to_address') as string) || null;
 
   const { data: before } = await supabase
     .from('trips')
@@ -292,17 +294,17 @@ export async function updateTrip(tripId: string, formData: FormData) {
   const startDate = (formData.get('start_date') as string) || null;
   const endDate = (formData.get('end_date') as string) || null;
 
-  let startLat = before?.start_lat ?? 0;
-  let startLng = before?.start_lng ?? 0;
-  let endLat = before?.end_lat ?? 0;
-  let endLng = before?.end_lng ?? 0;
+  let startLat: number | null = before?.start_lat ?? null;
+  let startLng: number | null = before?.start_lng ?? null;
+  let endLat: number | null = before?.end_lat ?? null;
+  let endLng: number | null = before?.end_lng ?? null;
 
   if (fromCity && fromCountry) {
-    const c = await geocode(fromCity, fromCountry, fromPostalCode);
+    const c = await geocode(fromCity, fromCountry, fromPostalCode, fromAddress);
     if (c) { startLat = c.lat; startLng = c.lng; }
   }
   if (toCity && toCountry) {
-    const c = await geocode(toCity, toCountry, toPostalCode);
+    const c = await geocode(toCity, toCountry, toPostalCode, toAddress);
     if (c) { endLat = c.lat; endLng = c.lng; }
   }
 
@@ -421,7 +423,7 @@ export async function recalcTripCoords(tripId: string): Promise<{ success: boole
 
   const { data: segments } = await supabase
     .from('trip_segments')
-    .select('position, from_city, from_country, from_postal_code, to_city, to_country, to_postal_code')
+    .select('position, from_city, from_country, from_postal_code, from_address, to_city, to_country, to_postal_code, to_address')
     .eq('trip_id', tripId)
     .order('position', { ascending: true });
 
@@ -432,8 +434,8 @@ export async function recalcTripCoords(tripId: string): Promise<{ success: boole
   const first = segments[0];
   const last = segments[segments.length - 1];
 
-  const startCoords = await geocode(first.from_city, first.from_country, first.from_postal_code);
-  const endCoords = await geocode(last.to_city, last.to_country, last.to_postal_code);
+  const startCoords = await geocode(first.from_city, first.from_country, first.from_postal_code, first.from_address);
+  const endCoords = await geocode(last.to_city, last.to_country, last.to_postal_code, last.to_address);
 
   const updateData: Record<string, number> = {};
   if (startCoords) {
@@ -499,7 +501,7 @@ export async function recalcAllTripsCoords(
       // 1. Все сегменты рейса
       const { data: segments } = await supabase
         .from('trip_segments')
-        .select('position, from_city, from_country, from_postal_code, to_city, to_country, to_postal_code')
+        .select('position, from_city, from_country, from_postal_code, from_address, to_city, to_country, to_postal_code, to_address')
         .eq('trip_id', tripId)
         .order('position', { ascending: true });
 
@@ -511,8 +513,8 @@ export async function recalcAllTripsCoords(
       const first = segments[0];
       const last = segments[segments.length - 1];
 
-      const startCoords = await geocode(first.from_city, first.from_country, first.from_postal_code);
-      const endCoords = await geocode(last.to_city, last.to_country, last.to_postal_code);
+      const startCoords = await geocode(first.from_city, first.from_country, first.from_postal_code, first.from_address);
+      const endCoords = await geocode(last.to_city, last.to_country, last.to_postal_code, last.to_address);
 
       const updateData: Record<string, number> = {};
       if (startCoords) {

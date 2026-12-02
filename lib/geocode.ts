@@ -1,11 +1,16 @@
+import 'server-only';
 import { getCompany } from './company';
+import { createClient } from './supabase/admin';
+import { isGps, normAddress, streetQuery } from './geo-rules';
 /**
  * Единая функция геокодирования через Nominatim.
  *
  * Приоритет поиска:
- *   1. postal_code + country (самый точный)
- *   2. city + country
- *   3. city (без страны)
+ *   0. точка из справочника «Локации» с координатами (тот же адрес) — точно
+ *   1. улица с номером + город + страна (до здания)
+ *   2. postal_code + country (центр почтового района)
+ *   3. city + country
+ *   4. city (без страны)
  *
  * Ограничения:
  *   - viewbox — Европа + MENA (без США/Азии)
@@ -55,13 +60,16 @@ function cleanCity(city: string): string {
 type GeoResult = { lat: number; lng: number } | null;
 
 async function nominatimSearch(
-  query: string,
+  query: string | Record<string, string>,
   iso: string | undefined
 ): Promise<GeoResult> {
-  const q = encodeURIComponent(query);
+  const q =
+    typeof query === 'string'
+      ? `q=${encodeURIComponent(query)}`
+      : Object.entries(query).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   const url =
     `https://nominatim.openstreetmap.org/search` +
-    `?q=${q}` +
+    `?${q}` +
     `&format=json` +
     `&limit=1` +
     `&viewbox=${VIEWBOX}` +
@@ -89,15 +97,57 @@ async function nominatimSearch(
   }
 }
 
+/** Точка из справочника «Локации», у которой заданы координаты: тот же адрес и страна. */
+async function directoryPoint(
+  country: string,
+  address: string | null | undefined,
+  postalCode: string | null | undefined
+): Promise<GeoResult> {
+  const key = normAddress(address);
+  if (!key) return null;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('locations')
+      .select('address, postal_code, gps_lat, gps_lng')
+      .eq('country', country)
+      .not('gps_lat', 'is', null)
+      .limit(1000);
+    const postal = normAddress(postalCode);
+    const hit = (data || []).find(
+      (l) =>
+        normAddress(l.address) === key &&
+        (!postal || !l.postal_code || normAddress(l.postal_code) === postal) &&
+        isGps(l.gps_lat, l.gps_lng)
+    );
+    return hit ? { lat: Number(hit.gps_lat), lng: Number(hit.gps_lng) } : null;
+  } catch (e) {
+    console.error('[geocode] directory:', e);
+    return null;
+  }
+}
+
 export async function geocode(
   city: string | null,
   country: string | null,
-  postalCode?: string | null
+  postalCode?: string | null,
+  address?: string | null
 ): Promise<GeoResult> {
   if (!country) return null;
   const iso = COUNTRY_ISO[country];
-  const cleanedCity = city ? cleanCity(city) : null;
+  const cleanedCity = city ? cleanCity(city).split(',')[0].trim() : null;
   const cleanedPostal = postalCode ? postalCode.trim() : null;
+
+  // 0. Справочник с точными координатами
+  const fromDirectory = await directoryPoint(country, address, postalCode);
+  if (fromDirectory) return fromDirectory;
+
+  // 1. Улица с номером — до здания (поиск по полям, а не одной строкой)
+  const street = streetQuery(address);
+  if (street && cleanedCity) {
+    const r = await nominatimSearch({ street, city: cleanedCity }, iso);
+    if (r) return r;
+  }
 
   // 1. postal_code + country (самый точный)
   if (cleanedPostal) {
