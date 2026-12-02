@@ -78,3 +78,36 @@ export function explainDbUrl(url) {
   }
   return null;
 }
+
+/**
+ * Список баз из tenants.json / секрета TENANTS_JSON. Принимает, как их обычно вставляют:
+ *   [{ "name": "…", "url": "postgresql://…" }, …]   — основной вид;
+ *   { "name": "…", "url": "…" }                     — одна база без скобок;
+ *   { "tenants": [ … ] } или { "имя": "postgresql://…", … };
+ *   то же самое, обёрнутое в кавычки (JSON внутри строки);
+ *   строки подключения через запятую/перевод строки.
+ * Значение в ошибках не печатаем — это секрет.
+ */
+export function parseTenants(raw) {
+  let v = String(raw).trim();
+  const fromUrls = (text) =>
+    text.split(/[\s,;]+/).filter(Boolean).map((url, i) => ({ name: `база ${i + 1}`, url }));
+  if (/^postgres(ql)?:\/\//.test(v)) return fromUrls(v);
+  let parsed;
+  try {
+    parsed = JSON.parse(v);
+    if (typeof parsed === 'string') parsed = /^postgres/.test(parsed.trim()) ? fromUrls(parsed) : JSON.parse(parsed);
+  } catch {
+    throw new Error('список баз (TENANTS_JSON) — не JSON. Нужен вид: [{"name":"raibuilding","url":"postgresql://…"}]');
+  }
+  if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.tenants)) parsed = parsed.tenants;
+  if (parsed && !Array.isArray(parsed) && typeof parsed === 'object') {
+    parsed = 'url' in parsed
+      ? [parsed]
+      : Object.entries(parsed).map(([name, url]) => (typeof url === 'string' ? { name, url } : { name, ...url }));
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new Error('список баз (TENANTS_JSON) пуст или не список. Нужен вид: [{"name":"raibuilding","url":"postgresql://…"}]');
+  }
+  return parsed.map((t, i) => ({ name: t?.name || `база ${i + 1}`, url: typeof t?.url === 'string' ? t.url.trim() : t?.url }));
+}
