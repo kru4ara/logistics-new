@@ -152,6 +152,19 @@ export default async function NewLocationPage() {
                   className="input"
                 />
               </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  {t('loc.gps')}
+                </label>
+                <input
+                  type="text"
+                  name="gps"
+                  inputMode="decimal"
+                  placeholder="52.131200, 23.590100"
+                                    className="input font-mono"
+                />
+                <p className="text-xs text-slate-500 mt-1">{t('loc.gpsHint')}</p>
+              </div>
             </div>
           </div>
 

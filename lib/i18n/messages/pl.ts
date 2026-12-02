@@ -818,6 +818,9 @@ export const pl: Messages = {
     editTitle: 'Edytuj przewoźnika',
   },
   loc: {
+    gps: 'Współrzędne (GPS)',
+    gpsHint: 'Wklej z Google Maps: prawy klik na punkcie → współrzędne. Trasy na mapie poprowadzą dokładnie tutaj.',
+    gpsInvalid: 'Nie rozpoznano współrzędnych. Przykład: 52.131200, 23.590100',
     add: 'Dodaj lokalizację',
     empty: 'Brak lokalizacji',
     emptyHint: 'Dodaj typowe adresy, aby nie wpisywać ich za każdym razem',
