@@ -31,7 +31,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { versionOf, checksum, planMigrations, explainDbUrl, parseTenants } from './migrate-plan.mjs';
+import { versionOf, checksum, planMigrations, explainDbUrl, parseTenants, connectHint } from './migrate-plan.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MIGRATIONS_DIR = join(ROOT, 'supabase', 'migrations');
@@ -182,6 +182,8 @@ async function main() {
     } catch (e) {
       failed++;
       console.error(`  ✖ ${t.name}: ${e.message}`);
+      const hint = connectHint(e);
+      if (hint) console.error(`    → ${hint}`);
       if (!opts.all) break;
     }
   }

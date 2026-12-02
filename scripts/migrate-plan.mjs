@@ -111,3 +111,19 @@ export function parseTenants(raw) {
   }
   return parsed.map((t, i) => ({ name: t?.name || `база ${i + 1}`, url: typeof t?.url === 'string' ? t.url.trim() : t?.url }));
 }
+
+/** Подсказка к ошибке подключения Postgres (код SQLSTATE или текст) — без секретов. */
+export function connectHint(e) {
+  const code = e?.code;
+  const msg = String(e?.message ?? '');
+  if (code === '28P01' || /password authentication failed/i.test(msg)) {
+    return 'неверный пароль базы. Это пароль базы данных, а не аккаунта Supabase: Project Settings → Database → Reset database password (буквы и цифры), затем обновите строку во всех секретах, где она есть (окружения migrations и migrations-auto)';
+  }
+  if (/tenant or user not found/i.test(msg)) {
+    return 'пользователь в строке должен быть postgres.<ref проекта> — скопируйте строку из Supabase → Connect → Session pooler';
+  }
+  if (/ENOTFOUND|ENETUNREACH|EHOSTUNREACH/.test(msg) || /ENETUNREACH|ENOTFOUND/.test(String(code))) {
+    return 'адрес недоступен из GitHub (прямой адрес db.<ref>.supabase.co работает только по IPv6) — нужна строка Session pooler';
+  }
+  return null;
+}
