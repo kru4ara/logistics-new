@@ -67,7 +67,7 @@ export type CarrierOrderData = {
   documents: 'originals' | 'scans';
   notes: string | null;
   terms: string[];
-  stamp: { data: Buffer; width: number; height: number } | null;
+  stamp: { data: Buffer; width: number; height: number; type?: 'png' | 'jpg' } | null;
   /** логотип компании для шапки; нет — в шапке название компании */
   logo: { data: Buffer; width: number; height: number; type: 'png' | 'jpg' } | null;
 };
@@ -428,7 +428,7 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
             cell([
               p({ text: 'ZLECENIODAWCA', bold: true, size: 16, color: MUTED }, { after: 60 }),
               ...(d.stamp
-                ? [new Paragraph({ children: [new ImageRun({ data: d.stamp.data, transformation: { width: d.stamp.width, height: d.stamp.height }, type: 'png' })] })]
+                ? [new Paragraph({ children: [new ImageRun({ data: d.stamp.data, transformation: { width: d.stamp.width, height: d.stamp.height }, type: d.stamp.type ?? 'png' })] })]
                 : [p('', { after: 600 })]),
               p({ text: '_________________________________', color: '94A3B8' }, { after: 0 }),
               p({ text: C.name, size: 15, color: MUTED }),
