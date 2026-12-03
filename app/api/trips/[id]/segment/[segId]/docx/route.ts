@@ -97,7 +97,8 @@ export async function GET(
   const stampDims = stampBuf ? getImageDimensions(stampBuf) : null;
   const logoDims = logoBuf ? getImageDimensions(logoBuf) : null;
   // PNG начинается с 0x89 'P' 'N' 'G'; остальное, что пропускают настройки, — JPEG.
-  const logoType: 'png' | 'jpg' = logoBuf && logoBuf[0] === 0x89 && logoBuf[1] === 0x50 ? 'png' : 'jpg';
+  const imgType = (b: Buffer | null): 'png' | 'jpg' => (b && b[0] === 0x89 && b[1] === 0x50 ? 'png' : 'jpg');
+  const logoType = imgType(logoBuf);
 
   const stampSize = scaleImage(stampDims, 150, 110, { width: 150, height: 110 });
   const logoSize = scaleImage(logoDims, 220, 70, { width: 220, height: 70 });
@@ -181,7 +182,8 @@ export async function GET(
     documents: paymentDocType,
     notes: segment.notes ?? null,
     terms,
-    stamp: stampBuf ? { data: stampBuf, ...stampSize } : null,
+    // Печать могла быть загружена как JPEG под именем .png — тип по содержимому.
+    stamp: stampBuf ? { data: stampBuf, ...stampSize, type: imgType(stampBuf) } : null,
     logo: logoBuf && logoDims ? { data: logoBuf, ...logoSize, type: logoType } : null,
   });
 
