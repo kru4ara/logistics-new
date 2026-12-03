@@ -49,7 +49,7 @@ describe('zlecenie transportowe', () => {
     for (const s of [
       'ZLECENIE TRANSPORTOWE', 'nr 6941-1', 'ZLECENIODAWCA', 'PRZEWOŹNIK', 'Jan Kowalski', 'FUPH KAMEX',
       'W5KAMEX / WS9290G', 'Plandeka (standard)', 'Załadunek', 'Odprawa celna', 'Rozładunek', '03.12.2026',
-      'kawa', 'Razem', '33', '5000 EUR', '30 dni', 'oryginały CMR', 'nr zlecenia 6941-1', 'Adres do korespondencji',
+      'kawa', 'Razem', '33', '5000 EUR', 'Stawka VAT', '0%', '30 dni', 'oryginały CMR', 'nr zlecenia 6941-1', 'Adres do korespondencji',
       'Pasy 12 szt.', '1) Warunek testowy.', 'GPS: 45.543500, 10.038900', 'AKCEPTACJA ZLECENIA',
     ]) expect(body).toContain(s);
     expect(footer).toContain('Zlecenie nr 6941-1');
