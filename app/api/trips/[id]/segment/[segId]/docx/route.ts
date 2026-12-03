@@ -99,7 +99,7 @@ export async function GET(
   // PNG начинается с 0x89 'P' 'N' 'G'; остальное, что пропускают настройки, — JPEG.
   const logoType: 'png' | 'jpg' = logoBuf && logoBuf[0] === 0x89 && logoBuf[1] === 0x50 ? 'png' : 'jpg';
 
-  const stampSize = scaleImage(stampDims, 160, 130, { width: 160, height: 130 });
+  const stampSize = scaleImage(stampDims, 150, 110, { width: 150, height: 110 });
   const logoSize = scaleImage(logoDims, 220, 70, { width: 220, height: 70 });
 
   // Кто ведёт заказ — контакт для перевозчика; нет менеджера — общий e-mail компании.

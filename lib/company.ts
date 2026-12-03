@@ -75,5 +75,5 @@ export const APP_URL =
 // (lib/docx/assets.ts → downloadAsset), бакет закрытый.
 export const STAMP_PATH = 'assets/stamp.png';
 
-// Логотип компании для шапки заявок — assets/logo (PNG или JPEG, тип по содержимому).
-export const LOGO_PATH = 'assets/logo';
+// Логотип компании для шапки заявок (PNG или JPEG — тип по содержимому файла).
+export const LOGO_PATH = 'assets/logo.png';

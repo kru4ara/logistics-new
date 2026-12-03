@@ -106,10 +106,12 @@ const GRID = {
 
 type Run = { text: string; bold?: boolean; size?: number; color?: string; italics?: boolean };
 
-function p(runs: Run | Run[] | string, o: { align?: (typeof AlignmentType)[keyof typeof AlignmentType]; after?: number; before?: number } = {}) {
+function p(runs: Run | Run[] | string, o: { align?: (typeof AlignmentType)[keyof typeof AlignmentType]; after?: number; before?: number; keep?: boolean } = {}) {
   const list = typeof runs === 'string' ? [{ text: runs }] : Array.isArray(runs) ? runs : [runs];
   return new Paragraph({
     alignment: o.align,
+    keepNext: o.keep,
+    keepLines: o.keep,
     spacing: { line: LINE, before: o.before ?? 0, after: o.after ?? 30 },
     children: list.map(
       (r) => new TextRun({ text: r.text, bold: r.bold, italics: r.italics, size: r.size ?? 18, font: FONT, color: r.color ?? INK }),
@@ -131,6 +133,7 @@ function cell(children: Paragraph[], o: { width?: number; fill?: string; pad?: n
 /** Заголовок раздела: синяя плашка-текст. */
 const section = (title: string) =>
   new Paragraph({
+    keepNext: true,
     spacing: { line: LINE, before: 220, after: 80 },
     border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: INK, space: 2 } },
     children: [new TextRun({ text: title, bold: true, size: 18, font: FONT, color: INK, characterSpacing: 20 })],
@@ -377,7 +380,8 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
       borders: GRID,
       rows: (
         [
-          ['Fracht', d.freight.amount != null ? `${money(d.freight.amount)} ${d.freight.currency}` : `— ${d.freight.currency}`, true],
+          ['Fracht', `${d.freight.amount != null ? money(d.freight.amount) : '—'} ${d.freight.currency}`, true],
+          ['Stawka VAT', '0%', false],
           ['Termin płatności', `${d.paymentDays} dni od otrzymania faktury i dokumentów`, false],
           ['Dokumenty do zapłaty', docs, false],
           ['Faktura', `Na: ${C.name}, ${C.address}, NIP ${C.nip}. Na fakturze prosimy podać nr zlecenia ${d.number}.`, false],
@@ -385,13 +389,17 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
           ...(C.email ? ([['Skany faktury i CMR', C.email, false]] as [string, string, boolean][]) : []),
         ] as [string, string, boolean][]
       ).map(
-        ([k, val, big]) =>
-          new TableRow({
+        // Таблица целиком на одной странице: строки не рвутся и «держатся» за следующую.
+        ([k, val, big], i, all) => {
+          const keep = i < all.length - 1;
+          return new TableRow({
+            cantSplit: true,
             children: [
-              cell([p({ text: k, size: 17, color: MUTED }, { after: 0 })], { width: 30, fill: HEAD_BG, vAlign: VerticalAlign.CENTER }),
-              cell([p({ text: val, size: big ? 26 : 18, bold: big, color: INK }, { after: 0 })], { width: 70, vAlign: VerticalAlign.CENTER }),
+              cell([p({ text: k, size: 17, color: MUTED }, { after: 0, keep })], { width: 30, fill: HEAD_BG, vAlign: VerticalAlign.CENTER }),
+              cell([p({ text: val, size: big ? 26 : 18, bold: big || k === 'Stawka VAT', color: INK }, { after: 0, keep })], { width: 70, vAlign: VerticalAlign.CENTER }),
             ],
-          }),
+          });
+        },
       ),
     }),
   );
@@ -404,11 +412,11 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
   // ── условия ──
   if (d.terms.length) {
     children.push(section('WARUNKI ZLECENIA'));
-    for (const t of d.terms) children.push(p({ text: t, size: 16, color: '1F2937' }, { after: 50 }));
+    for (const t of d.terms) children.push(p({ text: t, size: 15, color: '1F2937' }, { after: 20 }));
   }
 
   // ── подписи ──
-  children.push(p('', { after: 200 }));
+  children.push(p('', { after: 60 }));
   children.push(
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
@@ -427,7 +435,7 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
             ], { width: 50, pad: 0 }),
             cell([
               p({ text: 'PRZEWOŹNIK — AKCEPTACJA ZLECENIA', bold: true, size: 16, color: MUTED }, { after: 60 }),
-              p('', { after: d.stamp ? d.stamp.height * 12 : 600 }),
+              p('', { after: d.stamp ? d.stamp.height * 15 : 600 }),
               p({ text: '_________________________________', color: '94A3B8' }, { after: 0 }),
               p({ text: 'data, podpis, pieczątka', size: 15, color: MUTED, italics: true }),
             ], { width: 50, pad: 0 }),
