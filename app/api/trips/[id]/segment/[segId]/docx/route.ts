@@ -1,115 +1,13 @@
 import { NextResponse } from 'next/server';
 import { translateToPl } from '../../../../../../../lib/translate-pl';
-import {
-  Document,
-  Packer,
-  Paragraph,
-  TextRun,
-  Table,
-  TableRow,
-  TableCell,
-  WidthType,
-  AlignmentType,
-  ImageRun,
-  BorderStyle,
-  VerticalAlign,
-  PageBreak,
-} from 'docx';
-import { fmtDate, txt, divider, cellLabel, cellValue, FONT, LINE, BLUE, RED, GREEN, GRAY, AMBER } from '../../../../../../../lib/docx/helpers';
 import { getImageDimensions, scaleImage, downloadAsset, generateQrBuffer } from '../../../../../../../lib/docx/assets';
 import { createClient } from '../../../../../../../lib/supabase/admin';
 import { scopedClient } from '../../../../../../../lib/supabase/scoped';
 import { getCompany, renderTerms, APP_URL, STAMP_PATH } from '../../../../../../../lib/company';
+import { buildCarrierOrder, type PointKind } from '../../../../../../../lib/docx/carrier-order';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
-function buildPointChildren(params: {
-  idx: number;
-  kind: 'loading' | 'unloading' | 'reload' | 'customs';
-  date: string | null;
-  company: string | null;
-  country: string | null;
-  city: string | null;
-  postal_code: string | null;
-  address: string | null;
-}): Paragraph[] {
-  const { idx, kind, date, company, country, city, postal_code, address } = params;
-
-  const cityLine = [postal_code, city, country].filter(Boolean).join(', ') || '—';
-  
-  let numberColor = GREEN;
-  let title = 'ZAŁADUNEK';
-  
-  if (kind === 'unloading') {
-    numberColor = RED;
-    title = 'ROZŁADUNEK';
-  } else if (kind === 'reload') {
-    numberColor = AMBER;
-    title = 'DOŁADUNEK / PRZEŁADUNEK';
-  } else if (kind === 'customs') {
-    numberColor = '2563EB';
-    title = 'ODPRAWA CELNA';
-  }
-
-  const children: Paragraph[] = [
-    new Paragraph({
-      spacing: { line: LINE, after: 20, before: 0 },
-      children: [
-        new TextRun({ text: `#${idx}   `, bold: true, size: 20, font: FONT, color: numberColor }),
-        ...(date ? [
-          new TextRun({
-            text: fmtDate(date),
-            bold: true,
-            size: 20,
-            font: FONT,
-            color: BLUE,
-          }),
-          new TextRun({ text: '   ', size: 20, font: FONT }),
-        ] : []),
-        new TextRun({
-          text: title,
-          bold: true,
-          size: 16,
-          font: FONT,
-          color: numberColor,
-        }),
-        new TextRun({ text: '   ', size: 20, font: FONT }),
-        new TextRun({
-          text: company || '—',
-          bold: true,
-          size: 20,
-          font: FONT,
-          color: '0F172A',
-        }),
-      ],
-    }),
-  ];
-
-  if (cityLine !== '—') {
-    children.push(
-      new Paragraph({
-        spacing: { line: LINE, after: 20, before: 0 },
-        children: [
-          new TextRun({ text: '      ' + cityLine, size: 18, font: FONT, color: '475569' }),
-        ],
-      })
-    );
-  }
-
-  if (address) {
-    children.push(
-      new Paragraph({
-        spacing: { line: LINE, after: 20, before: 0 },
-        children: [
-          new TextRun({ text: '      ' + address, size: 18, font: FONT, color: '475569' }),
-        ],
-      })
-    );
-  }
-
-  return children;
-}
 
 export async function GET(
   request: Request,
@@ -124,7 +22,7 @@ export async function GET(
 
   const { data: trip, error: tripErr } = await scoped
     .from('trips')
-    .select('id, trip_number, client_request_number')
+    .select('id, trip_number, client_request_number, manager_id')
     .eq('id', tripId)
     .single();
 
@@ -198,656 +96,85 @@ export async function GET(
   const stampDims = stampBuf ? getImageDimensions(stampBuf) : null;
   const qrDims = qrBuf ? getImageDimensions(qrBuf) : null;
 
-  const stampSize = scaleImage(stampDims, 180, 200, { width: 160, height: 200 });
-  const qrSize = scaleImage(qrDims, 110, 110, { width: 110, height: 110 });
+  const stampSize = scaleImage(stampDims, 160, 130, { width: 160, height: 130 });
+  const qrSize = scaleImage(qrDims, 80, 80, { width: 80, height: 80 });
 
-  const children: any[] = [];
-
-  const headerLeft: Paragraph[] = [
-    txt(COMPANY.name, { bold: true, size: 28, after: 20, color: BLUE }),
-    txt(COMPANY.address, { size: 20, after: 0 }),
-    txt(`NIP ${COMPANY.nip}  ·  REGON ${COMPANY.regon}  ·  EORI ${COMPANY.eori}`, {
-      size: 18,
-      after: 0,
-      color: GRAY,
-    }),
-    txt(COMPANY.bank, { size: 18, after: 0, color: GRAY }),
-    txt(`EUR: ${COMPANY.accountEur}`, { size: 18, after: 0, color: GRAY }),
-    txt(`PLN: ${COMPANY.accountPln}`, { size: 18, after: 0, color: GRAY }),
-  ];
-
-  const headerRight: Paragraph[] = [];
-  if (qrBuf) {
-    headerRight.push(
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { line: LINE, after: 40, before: 0 },
-        children: [
-          new ImageRun({
-            data: qrBuf,
-            transformation: { width: qrSize.width, height: qrSize.height },
-            type: 'png',
-          }),
-        ],
-      })
-    );
-    headerRight.push(
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { line: LINE, after: 0, before: 0 },
-        children: [
-          new TextRun({
-            text: 'Skanuj po szczegóły',
-            size: 14,
-            font: FONT,
-            color: GRAY,
-            italics: true,
-          }),
-        ],
-      })
-    );
+  // Кто ведёт заказ — контакт для перевозчика; нет менеджера — общий e-mail компании.
+  let contact: { name: string | null; phone: string | null; email: string | null } | null = null;
+  if (trip.manager_id) {
+    const { data: m } = await supabase
+      .from('managers')
+      .select('full_name, phone, email')
+      .eq('id', trip.manager_id)
+      .maybeSingle();
+    if (m) contact = { name: m.full_name ?? null, phone: m.phone ?? null, email: m.email ?? null };
   }
+  if (!contact && COMPANY.email) contact = { name: null, phone: null, email: COMPANY.email };
 
-  children.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              width: { size: 75, type: WidthType.PERCENTAGE },
-              verticalAlign: VerticalAlign.TOP,
-              margins: { top: 0, bottom: 0, left: 0, right: 100 },
-              children: headerLeft,
-            }),
-            new TableCell({
-              width: { size: 25, type: WidthType.PERCENTAGE },
-              verticalAlign: VerticalAlign.TOP,
-              margins: { top: 0, bottom: 0, left: 0, right: 0 },
-              children: headerRight.length > 0 ? headerRight : [txt('')],
-            }),
-          ],
-        }),
-      ],
-    })
-  );
+  const stopKind = (t: string | undefined): PointKind =>
+    t === 'unload' ? 'unloading' : t === 'customs' ? 'customs' : t === 'reload' ? 'reload' : 'loading';
+  const stops: any[] = Array.isArray(segment.stops) ? segment.stops : [];
 
-  children.push(divider());
-
-  children.push(
-    txt(`${COMPANY.city}, ${fmtDate(new Date().toISOString())}`, {
-      size: 20,
-      after: 0,
-      color: GRAY,
-    })
-  );
-
-  children.push(
-    new Paragraph({
-      alignment: AlignmentType.LEFT,
-      spacing: { line: LINE, before: 120, after: 40 },
-      children: [
-        new TextRun({
-          text: 'ZLECENIE TRANSPORTOWE Nr: ',
-          bold: true,
-          size: 28,
-          font: FONT,
-          color: '334155',
-        }),
-        new TextRun({
-          text: zlecenieNumber,
-          bold: true,
-          size: 40,
-          font: FONT,
-          color: RED,
-        }),
-      ],
-    })
-  );
-
-  children.push(divider());
-
-  children.push(
-    txt(
-      `${COMPANY.name} działając w imieniu swoich Klientów oraz w oparciu o przepisy Konwencji CMR zleca wykonanie przewozu firmie:`,
-      { size: 18, after: 120, color: '475569' }
-    )
-  );
-
-  children.push(
-    txt(contractor.full_name || contractor.name || '—', {
-      bold: true,
-      size: 28,
-      after: 60,
-      color: BLUE,
-    })
-  );
-
-  if (contractor.country) {
-    children.push(txt(`Kraj: ${contractor.country}`, { size: 22, after: 20, color: '334155' }));
-  }
-  if (contractor.address) children.push(txt(contractor.address, { size: 22, after: 20 }));
-  if (contractor.tax_id) {
-    children.push(txt(`NIP: ${contractor.tax_id}`, { size: 22, after: 20, color: '334155' }));
-  }
-  if (contractor.contact_person) {
-    children.push(txt(contractor.contact_person, { size: 22, after: 20 }));
-  }
-  if (contractor.phone) {
-    children.push(txt(`tel. ${contractor.phone}`, { size: 22, after: 20, color: '334155' }));
-  }
-  if (contractor.email) {
-    children.push(txt(contractor.email, { size: 20, after: 20, color: '475569' }));
-  }
-
-  // Данные машины и водителя подрядчика
-  if (segment.contractor_truck_number || segment.contractor_driver_name) {
-    children.push(txt('', { after: 60 }));
-    children.push(
-      txt('Dane pojazdu i kierowcy:', { bold: true, size: 20, after: 40, color: '334155' })
-    );
-    if (segment.contractor_truck_number) {
-      children.push(txt(`Nr auta: ${segment.contractor_truck_number}`, { size: 20, after: 20 }));
-    }
-    if (segment.contractor_driver_name) {
-      children.push(txt(`Kierowca: ${segment.contractor_driver_name}`, { size: 20, after: 20 }));
-    }
-    if (segment.contractor_transport_type) {
-      const typeMap: Record<string, string> = {
-        standard: 'Standard / Plandeka',
-        mega: 'Mega',
-        chlodnia: 'Chłodnia',
-      };
-      const typeLabel = typeMap[segment.contractor_transport_type] || segment.contractor_transport_type;
-      children.push(txt(`Rodzaj transportu: ${typeLabel}`, { size: 20, after: 20 }));
-    }
-    if (segment.contractor_transport_temperature) {
-      children.push(txt(`Temperatura: ${segment.contractor_transport_temperature}`, { size: 20, after: 20 }));
-    }
-    if (segment.contractor_transport_height) {
-      children.push(txt(`Wysokość załadunku: ${segment.contractor_transport_height}`, { size: 20, after: 20 }));
-    }
-  }
-
-  children.push(divider());
-
-  // ============================================================
-  // TRASA / MARSZRUT — from → stops → to
-  // ============================================================
-  const routeRows: TableRow[] = [];
-
-  let idxCounter = 0;
-
-  // Точка A (from_*)
-  idxCounter++;
-  routeRows.push(
-    new TableRow({
-      children: [
-        new TableCell({
-          margins: { top: 60, bottom: 60, left: 0, right: 0 },
-          children: buildPointChildren({
-            idx: idxCounter,
-            kind: 'loading',
-            date: segment.date_from,
-            company: segment.from_company,
-            country: segment.from_country,
-            city: segment.from_city,
-            postal_code: segment.from_postal_code,
-            address: segment.from_address,
-          }),
-        }),
-      ],
-    })
-  );
-
-  // Промежуточные точки (stops)
-  const stops = Array.isArray(segment.stops) ? segment.stops : [];
-  for (const stop of stops) {
-    idxCounter++;
-
-    routeRows.push(
-      new TableRow({
-        children: [
-          new TableCell({
-            margins: { top: 60, bottom: 60, left: 0, right: 0 },
-            children: [
-              new Paragraph({
-                spacing: { line: LINE, after: 0, before: 0 },
-                children: [new TextRun({ text: '▼', size: 18, font: FONT, color: '94A3B8' })],
-              }),
-            ],
-          }),
-        ],
-      })
-    );
-
-    const kind = 
-      stop.type === 'unload' ? 'unloading' : 
-      stop.type === 'customs' ? 'customs' : 
-      stop.type === 'reload' ? 'reload' : 'loading';
-
-    routeRows.push(
-      new TableRow({
-        children: [
-          new TableCell({
-            margins: { top: 60, bottom: 60, left: 0, right: 0 },
-            children: buildPointChildren({
-              idx: idxCounter,
-              kind,
-              date: stop.date || null,
-              company: stop.company || null,
-              country: stop.country || null,
-              city: stop.city || null,
-              postal_code: stop.postal_code || null,
-              address: stop.address || null,
-            }),
-          }),
-        ],
-      })
-    );
-  }
-
-  // Стрелка перед точкой C
-  routeRows.push(
-    new TableRow({
-      children: [
-        new TableCell({
-          margins: { top: 60, bottom: 60, left: 0, right: 0 },
-          children: [
-            new Paragraph({
-              spacing: { line: LINE, after: 0, before: 0 },
-              children: [new TextRun({ text: '▼', size: 18, font: FONT, color: '94A3B8' })],
-            }),
-          ],
-        }),
-      ],
-    })
-  );
-
-  // Точка C (to_*)
-  idxCounter++;
-  routeRows.push(
-    new TableRow({
-      children: [
-        new TableCell({
-          margins: { top: 60, bottom: 60, left: 0, right: 0 },
-          children: buildPointChildren({
-            idx: idxCounter,
-            kind: 'unloading',
-            date: segment.date_to,
-            company: segment.to_company,
-            country: segment.to_country,
-            city: segment.to_city,
-            postal_code: segment.to_postal_code,
-            address: segment.to_address,
-          }),
-        }),
-      ],
-    })
-  );
-
-  children.push(
-    txt('TRASA / MARSZRUT', { bold: true, size: 22, after: 100, color: BLUE })
-  );
-
-  children.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-        bottom: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-        left: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-        right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-        insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      },
-      rows: routeRows,
-    })
-  );
-
-  children.push(txt('', { after: 200 }));
-
-  // ============================================================
-  // TOWAR / ŁADUNEK
-  // ============================================================
-  if (cargoItems.length > 0) {
-    children.push(
-      txt('TOWAR / ŁADUNEK', { bold: true, size: 22, after: 100, color: BLUE })
-    );
-
-    const cargoRows: TableRow[] = [
-      new TableRow({
-        tableHeader: true,
-        children: [
-          new TableCell({
-            width: { size: 8, type: WidthType.PERCENTAGE },
-            shading: { fill: 'F1F5F9' },
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: 'Nr', bold: true, size: 20, font: FONT, color: '334155' })],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 40, type: WidthType.PERCENTAGE },
-            shading: { fill: 'F1F5F9' },
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: 'Opis towaru', bold: true, size: 20, font: FONT, color: '334155' })],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 18, type: WidthType.PERCENTAGE },
-            shading: { fill: 'F1F5F9' },
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: 'Rodzaj', bold: true, size: 20, font: FONT, color: '334155' })],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 17, type: WidthType.PERCENTAGE },
-            shading: { fill: 'F1F5F9' },
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: 'Palety', bold: true, size: 20, font: FONT, color: '334155' })],
-              }),
-            ],
-          }),
-          new TableCell({
-            width: { size: 17, type: WidthType.PERCENTAGE },
-            shading: { fill: 'F1F5F9' },
-            margins: { top: 80, bottom: 80, left: 100, right: 100 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: 'Waga', bold: true, size: 20, font: FONT, color: '334155' })],
-              }),
-            ],
-          }),
-        ],
-      }),
-    ];
-
-    cargoItems.forEach((c) => {
-      cargoRows.push(
-        new TableRow({
-          children: [
-            new TableCell({
-              margins: { top: 80, bottom: 80, left: 100, right: 100 },
-              children: [
-                new Paragraph({
-                  children: [new TextRun({ text: `#${c.position}`, bold: true, size: 20, font: FONT, color: '334155' })],
-                }),
-              ],
-            }),
-            new TableCell({
-              margins: { top: 80, bottom: 80, left: 100, right: 100 },
-              children: [
-                new Paragraph({
-                  children: [new TextRun({ text: c.label, size: 20, font: FONT, color: '0F172A' })],
-                }),
-              ],
-            }),
-            new TableCell({
-              margins: { top: 80, bottom: 80, left: 100, right: 100 },
-              children: [
-                new Paragraph({
-                  children: [new TextRun({ text: c.cargoType || '—', size: 20, font: FONT, color: '475569' })],
-                }),
-              ],
-            }),
-            new TableCell({
-              margins: { top: 80, bottom: 80, left: 100, right: 100 },
-              children: [
-                new Paragraph({
-                  children: [new TextRun({ text: c.pallets != null ? `${c.pallets} szt.` : '—', size: 20, font: FONT, color: '475569' })],
-                }),
-              ],
-            }),
-            new TableCell({
-              margins: { top: 80, bottom: 80, left: 100, right: 100 },
-              children: [
-                new Paragraph({
-                  children: [new TextRun({ text: c.weight != null ? `${c.weight} kg` : '—', size: 20, font: FONT, color: '475569' })],
-                }),
-              ],
-            }),
-          ],
-        })
-      );
-    });
-
-    children.push(
-      new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: cargoRows,
-        borders: {
-          top: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-          bottom: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-          left: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-          right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-          insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-          insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-        },
-      })
-    );
-
-    children.push(txt('', { after: 200 }));
-  }
-
-  // ============================================================
-  // Детали / FRACHT
-  // ============================================================
-  const detailRows: TableRow[] = [
-    new TableRow({
-      children: [
-        cellLabel('FRACHT'),
-        cellValue(
-          segment.price
-            ? `${segment.price} ${segment.currency || 'EUR'} (vat = 0%)`
-            : `— ${segment.currency || 'EUR'} (vat = 0%)`,
-          { bold: true, size: 28, color: RED }
-        ),
-      ],
-    }),
-    new TableRow({
-      children: [
-        cellLabel('Płatność'),
-        cellValue(`${paymentDays} dni`, { size: 22 }),
-      ],
-    }),
-    new TableRow({
-      children: [
-        cellLabel('Dokumenty'),
-        cellValue(
-          segment.contractor_payment_document_type === 'scans' 
-            ? 'Skany CMR' 
-            : 'Oryginały CMR', 
-          { size: 22 }
-        ),
-      ],
-    }),
-  ];
-
-  if (segment.notes) {
-    detailRows.push(
-      new TableRow({
-        children: [cellLabel('Uwagi'), cellValue(segment.notes)],
-      })
-    );
-  }
-
-  children.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: detailRows,
-      borders: {
-        top: { style: BorderStyle.SINGLE, size: 8, color: '000000' },
-        bottom: { style: BorderStyle.SINGLE, size: 8, color: '000000' },
-        left: { style: BorderStyle.SINGLE, size: 8, color: '000000' },
-        right: { style: BorderStyle.SINGLE, size: 8, color: '000000' },
-        insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
-        insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
-      },
-    })
-  );
-
-  children.push(new Paragraph({ children: [new PageBreak()] }));
-
-  children.push(
-    txt('WARUNKI ZLECENIA', { bold: true, size: 28, after: 240, color: BLUE })
-  );
-
-  terms.forEach((t) => {
-    children.push(
-      new Paragraph({
-        spacing: { line: 276, before: 0, after: 120 },
-        children: [new TextRun({ text: t, size: 22, font: FONT, color: '1F2937' })],
-      })
-    );
-  });
-
-  children.push(txt('', { after: 500 }));
-
-  const signatureChildren: Paragraph[] = [
-    new Paragraph({
-      spacing: { line: LINE, after: 80, before: 0 },
-      children: [
-        new TextRun({
-          text: 'Podpis przewoźnika / akceptacja zlecenia:',
-          bold: true,
-          size: 22,
-          font: FONT,
-          color: '334155',
-        }),
-      ],
-    }),
-    new Paragraph({
-      spacing: { line: LINE, after: 40, before: 0 },
-      children: [
-        new TextRun({
-          text: '_______________________________________',
-          size: 22,
-          font: FONT,
-          color: '94A3B8',
-        }),
-      ],
-    }),
-    new Paragraph({
-      spacing: { line: LINE, after: 0, before: 60 },
-      children: [
-        new TextRun({
-          text: '(data / podpis / pieczątka)',
-          size: 16,
-          font: FONT,
-          color: GRAY,
-          italics: true,
-        }),
-      ],
-    }),
-  ];
-
-  const stampChildren: Paragraph[] = [];
-  if (stampBuf) {
-    stampChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { line: LINE, after: 60, before: 0 },
-        children: [
-          new ImageRun({
-            data: stampBuf,
-            transformation: { width: stampSize.width, height: stampSize.height },
-            type: 'png',
-          }),
-        ],
-      })
-    );
-    stampChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { line: LINE, after: 0, before: 0 },
-        children: [
-          new TextRun({ text: COMPANY.name, bold: true, size: 18, font: FONT, color: BLUE }),
-        ],
-      })
-    );
-  } else {
-    stampChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        spacing: { line: LINE, after: 0, before: 0 },
-        children: [
-          new TextRun({
-            text: '(pieczęć nie załadowana)',
-            size: 14,
-            font: FONT,
-            color: 'DC2626',
-          }),
-        ],
-      })
-    );
-  }
-
-  children.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: {
-        top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-        insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              width: { size: 55, type: WidthType.PERCENTAGE },
-              verticalAlign: VerticalAlign.TOP,
-              margins: { top: 0, bottom: 0, left: 0, right: 200 },
-              children: signatureChildren,
-            }),
-            new TableCell({
-              width: { size: 45, type: WidthType.PERCENTAGE },
-              verticalAlign: VerticalAlign.TOP,
-              margins: { top: 0, bottom: 0, left: 200, right: 0 },
-              children: stampChildren,
-            }),
-          ],
-        }),
-      ],
-    })
-  );
-
-  const doc = new Document({
-    sections: [
+  const buffer = await buildCarrierOrder({
+    number: zlecenieNumber,
+    issuedAt: new Date(),
+    company: COMPANY,
+    contact,
+    carrier: {
+      name: contractor.name,
+      fullName: contractor.full_name ?? null,
+      country: contractor.country ?? null,
+      address: contractor.address ?? null,
+      taxId: contractor.tax_id ?? null,
+      contactPerson: contractor.contact_person ?? null,
+      phone: contractor.phone ?? null,
+      email: contractor.email ?? null,
+    },
+    vehicle: {
+      truck: segment.contractor_truck_number ?? null,
+      driver: segment.contractor_driver_name ?? null,
+      bodyType: segment.contractor_transport_type ?? null,
+      temperature: segment.contractor_transport_temperature ?? null,
+      height: segment.contractor_transport_height ?? null,
+    },
+    points: [
       {
-        properties: {
-          page: {
-            size: { width: 11906, height: 16838 },
-            margin: { top: 500, right: 600, bottom: 500, left: 600 },
-          },
-        },
-        children,
+        kind: 'loading',
+        date: segment.date_from,
+        company: segment.from_company,
+        country: segment.from_country,
+        city: segment.from_city,
+        postalCode: segment.from_postal_code,
+        address: segment.from_address,
+      },
+      ...stops.map((st) => ({
+        kind: stopKind(st.type),
+        date: st.date || null,
+        company: st.company || null,
+        country: st.country || null,
+        city: st.city || null,
+        postalCode: st.postal_code || null,
+        address: st.address || null,
+      })),
+      {
+        kind: 'unloading' as PointKind,
+        date: segment.date_to,
+        company: segment.to_company,
+        country: segment.to_country,
+        city: segment.to_city,
+        postalCode: segment.to_postal_code,
+        address: segment.to_address,
       },
     ],
+    cargo: cargoItems.map((c) => ({ position: c.position, label: c.label, type: c.cargoType, pallets: c.pallets, weight: c.weight })),
+    freight: { amount: segment.price != null ? Number(segment.price) : null, currency: segment.currency || 'EUR' },
+    paymentDays,
+    documents: paymentDocType,
+    notes: segment.notes ?? null,
+    terms,
+    stamp: stampBuf ? { data: stampBuf, ...stampSize } : null,
+    qr: qrBuf ? { data: qrBuf, ...qrSize } : null,
   });
-
-  const buffer = await Packer.toBuffer(doc);
 
   const safeContractor = (contractor?.name || 'contractor').replace(/[^a-zA-Z0-9]/g, '_');
   const fileName = `Zlecenie_${zlecenieNumber}_${safeContractor}.docx`;
