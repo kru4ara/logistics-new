@@ -2,6 +2,7 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  ExternalHyperlink,
   Footer,
   ImageRun,
   Packer,
@@ -57,6 +58,8 @@ export type CarrierOrderData = {
     city: string | null;
     postalCode: string | null;
     address: string | null;
+    /** точные координаты (справочник или адрес до дома); нет — строка не печатается */
+    gps?: { lat: number; lng: number } | null;
   }[];
   cargo: { position: number; label: string; type: string | null; pallets: number | null; weight: number | null }[];
   freight: { amount: number | null; currency: string };
@@ -65,21 +68,23 @@ export type CarrierOrderData = {
   notes: string | null;
   terms: string[];
   stamp: { data: Buffer; width: number; height: number } | null;
-  qr: { data: Buffer; width: number; height: number } | null;
+  /** логотип компании для шапки; нет — в шапке название компании */
+  logo: { data: Buffer; width: number; height: number; type: 'png' | 'jpg' } | null;
 };
 
 // ── оформление ──────────────────────────────────────────────
-const INK = '0F172A';
-const MUTED = '64748B';
-const LINE_C = 'CBD5E1';
-const HEAD_BG = 'F1F5F9';
-const ACCENT = '1E40AF';
+// Строгий деловой стиль: чёрный текст, серые линии, без цветных плашек.
+const INK = '111827';
+const MUTED = '6B7280';
+const LINE_C = '9CA3AF';
+const HEAD_BG = 'F3F4F6';
+const ACCENT = '111827';
 
-const KIND: Record<PointKind, { label: string; color: string; bg: string }> = {
-  loading: { label: 'ZAŁADUNEK', color: '15803D', bg: 'DCFCE7' },
-  reload: { label: 'DOŁADUNEK', color: 'B45309', bg: 'FEF3C7' },
-  customs: { label: 'ODPRAWA CELNA', color: '1D4ED8', bg: 'DBEAFE' },
-  unloading: { label: 'ROZŁADUNEK', color: 'B91C1C', bg: 'FEE2E2' },
+const KIND: Record<PointKind, string> = {
+  loading: 'Załadunek',
+  reload: 'Doładunek',
+  customs: 'Odprawa celna',
+  unloading: 'Rozładunek',
 };
 
 const BODY: Record<string, string> = {
@@ -95,8 +100,8 @@ const GRID = {
   bottom: { style: BorderStyle.SINGLE, size: 6, color: LINE_C },
   left: { style: BorderStyle.SINGLE, size: 6, color: LINE_C },
   right: { style: BorderStyle.SINGLE, size: 6, color: LINE_C },
-  insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
-  insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
+  insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: 'D1D5DB' },
+  insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'D1D5DB' },
 };
 
 type Run = { text: string; bold?: boolean; size?: number; color?: string; italics?: boolean };
@@ -124,7 +129,12 @@ function cell(children: Paragraph[], o: { width?: number; fill?: string; pad?: n
 }
 
 /** Заголовок раздела: синяя плашка-текст. */
-const section = (title: string) => p({ text: title, bold: true, size: 20, color: ACCENT }, { before: 200, after: 80 });
+const section = (title: string) =>
+  new Paragraph({
+    spacing: { line: LINE, before: 220, after: 80 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: INK, space: 2 } },
+    children: [new TextRun({ text: title, bold: true, size: 18, font: FONT, color: INK, characterSpacing: 20 })],
+  });
 
 /** Строки «подпись: значение» только для заполненных значений. */
 function lines(pairs: [string, string | null | undefined][]): Paragraph[] {
@@ -136,13 +146,34 @@ function lines(pairs: [string, string | null | undefined][]): Paragraph[] {
 const place = (pt: CarrierOrderData['points'][number]) =>
   [pt.postalCode, pt.city, pt.country].filter(Boolean).join(', ');
 
+/** «GPS: 52.138000, 23.619400» — ссылкой на карту (в PDF/Word кликается). */
+function gpsLine(g: { lat: number; lng: number }) {
+  const coords = `${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}`;
+  return new Paragraph({
+    spacing: { line: LINE, before: 20, after: 0 },
+    children: [
+      new TextRun({ text: 'GPS: ', bold: true, size: 17, font: FONT, color: INK }),
+      new ExternalHyperlink({
+        link: `https://www.google.com/maps?q=${g.lat.toFixed(6)},${g.lng.toFixed(6)}`,
+        children: [new TextRun({ text: coords, size: 17, font: FONT, color: '1D4ED8', underline: {} })],
+      }),
+    ],
+  });
+}
+
 const money = (n: number) => n.toLocaleString('pl-PL', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
   const C = d.company;
   const children: (Paragraph | Table)[] = [];
 
-  // ── шапка: компания | QR ──
+  // ── шапка: логотип (или название) | реквизиты ──
+  const details = [
+    C.address,
+    [C.nip && `NIP ${C.nip}`, C.regon && `REGON ${C.regon}`].filter(Boolean).join('  ·  '),
+    C.eori && `EORI ${C.eori}`,
+    C.email,
+  ].filter(Boolean) as string[];
   children.push(
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
@@ -151,56 +182,42 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
         new TableRow({
           children: [
             cell(
-              [
-                p({ text: C.name, bold: true, size: 26, color: ACCENT }, { after: 20 }),
-                p({ text: C.address, size: 17, color: MUTED }, { after: 0 }),
-                p({ text: [C.nip && `NIP ${C.nip}`, C.regon && `REGON ${C.regon}`, C.eori && `EORI ${C.eori}`].filter(Boolean).join('  ·  '), size: 17, color: MUTED }, { after: 0 }),
-                p({ text: C.email, size: 17, color: MUTED }, { after: 0 }),
-              ],
-              { width: 78, pad: 0 },
+              d.logo
+                ? [new Paragraph({ children: [new ImageRun({ data: d.logo.data, transformation: { width: d.logo.width, height: d.logo.height }, type: d.logo.type })] })]
+                : [p({ text: C.name, bold: true, size: 30 }, { after: 0 })],
+              { width: 45, pad: 0, vAlign: VerticalAlign.CENTER },
             ),
             cell(
-              d.qr
-                ? [
-                    new Paragraph({
-                      alignment: AlignmentType.RIGHT,
-                      children: [new ImageRun({ data: d.qr.data, transformation: { width: d.qr.width, height: d.qr.height }, type: 'png' })],
-                    }),
-                  ]
-                : [],
-              { width: 22, pad: 0 },
+              [
+                p({ text: C.name, bold: true, size: 18 }, { align: AlignmentType.RIGHT, after: 10 }),
+                ...details.map((t) => p({ text: t, size: 16, color: MUTED }, { align: AlignmentType.RIGHT, after: 0 })),
+              ],
+              { width: 55, pad: 0, vAlign: VerticalAlign.CENTER },
             ),
           ],
         }),
       ],
     }),
   );
+  children.push(
+    new Paragraph({
+      spacing: { before: 120, after: 0 },
+      border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: INK, space: 1 } },
+      children: [],
+    }),
+  );
 
   // ── заголовок ──
+  children.push(p({ text: 'ZLECENIE TRANSPORTOWE', bold: true, size: 32 }, { align: AlignmentType.CENTER, before: 240, after: 20 }));
   children.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: NO_BORDERS,
-      rows: [
-        new TableRow({
-          children: [
-            cell(
-              [
-                p([
-                  { text: 'ZLECENIE TRANSPORTOWE  ', bold: true, size: 26, color: 'FFFFFF' },
-                  { text: `nr ${d.number}`, bold: true, size: 30, color: 'FFFFFF' },
-                ], { after: 0 }),
-              ],
-              { width: 65, fill: ACCENT, pad: 140, vAlign: VerticalAlign.CENTER },
-            ),
-            cell(
-              [p({ text: `${C.city || ''}${C.city ? ', ' : ''}${fmtDate(d.issuedAt.toISOString(), '.')}`, size: 18, color: 'FFFFFF' }, { align: AlignmentType.RIGHT, after: 0 })],
-              { width: 35, fill: ACCENT, pad: 140, vAlign: VerticalAlign.CENTER },
-            ),
-          ],
-        }),
+    p(
+      [
+        { text: 'nr ', size: 22, color: MUTED },
+        { text: d.number, bold: true, size: 24 },
+        { text: `  z dnia ${fmtDate(d.issuedAt.toISOString(), '.')}${C.city ? `, ${C.city}` : ''}`, size: 22, color: MUTED },
       ],
-    }),
+      { align: AlignmentType.CENTER, after: 120 },
+    ),
   );
 
   // ── стороны ──
@@ -290,17 +307,17 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
           ),
         }),
         ...d.points.map((pt, i) => {
-          const k = KIND[pt.kind];
           return new TableRow({
             cantSplit: true,
             children: [
               cell([p({ text: String(i + 1), bold: true, size: 18 }, { after: 0 })], { width: 6 }),
-              cell([p({ text: k.label, bold: true, size: 15, color: k.color }, { after: 0 })], { width: 20, fill: k.bg }),
+              cell([p({ text: KIND[pt.kind], bold: true, size: 17 }, { after: 0 })], { width: 20 }),
               cell([p({ text: fmtDate(pt.date, '.'), bold: true, size: 18 }, { after: 0 })], { width: 14 }),
               cell([
                 p({ text: pt.company || '—', bold: true, size: 18 }, { after: 10 }),
                 ...(place(pt) ? [p({ text: place(pt), size: 17, color: MUTED }, { after: 0 })] : []),
                 ...(pt.address ? [p({ text: pt.address, size: 17, color: MUTED }, { after: 0 })] : []),
+                ...(pt.gps ? [gpsLine(pt.gps)] : []),
               ], { width: 60 }),
             ],
           });
@@ -357,7 +374,7 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
   children.push(
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: { ...GRID, top: { style: BorderStyle.SINGLE, size: 10, color: ACCENT }, bottom: { style: BorderStyle.SINGLE, size: 10, color: ACCENT }, left: { style: BorderStyle.SINGLE, size: 10, color: ACCENT }, right: { style: BorderStyle.SINGLE, size: 10, color: ACCENT } },
+      borders: GRID,
       rows: (
         [
           ['Fracht', d.freight.amount != null ? `${money(d.freight.amount)} ${d.freight.currency}` : `— ${d.freight.currency}`, true],
@@ -372,7 +389,7 @@ export async function buildCarrierOrder(d: CarrierOrderData): Promise<Buffer> {
           new TableRow({
             children: [
               cell([p({ text: k, size: 17, color: MUTED }, { after: 0 })], { width: 30, fill: HEAD_BG, vAlign: VerticalAlign.CENTER }),
-              cell([p({ text: val, size: big ? 28 : 18, bold: big, color: big ? 'B91C1C' : INK }, { after: 0 })], { width: 70, vAlign: VerticalAlign.CENTER }),
+              cell([p({ text: val, size: big ? 26 : 18, bold: big, color: INK }, { after: 0 })], { width: 70, vAlign: VerticalAlign.CENTER }),
             ],
           }),
       ),

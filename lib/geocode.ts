@@ -135,6 +135,28 @@ async function directoryPoint(
   }
 }
 
+/**
+ * Точная точка для документов (GPS в заявке перевозчику): только справочник
+ * «Локации» с координатами или адрес, найденный до дома/улицы. Центр индекса
+ * или города не годится — водитель поедет не туда, лучше не писать ничего.
+ */
+export async function exactPoint(
+  country: string | null,
+  city: string | null,
+  postalCode: string | null,
+  address: string | null,
+): Promise<GeoResult> {
+  if (!country) return null;
+  const fromDirectory = await directoryPoint(country, address, postalCode);
+  if (fromDirectory) return fromDirectory;
+  const street = streetQuery(address);
+  const maps = getRoutingProvider();
+  if (!street || !maps?.geocode) return null;
+  const place = [postalCode?.trim(), city ? cleanCity(city).split(',')[0].trim() : null].filter(Boolean).join(' ');
+  const r = await maps.geocode([street, place, country].filter(Boolean).join(', '), COUNTRY_ISO[country]);
+  return r?.precise ? { lat: r.lat, lng: r.lng } : null;
+}
+
 export async function geocode(
   city: string | null,
   country: string | null,

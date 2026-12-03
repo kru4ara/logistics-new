@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation';
-import { FileSpreadsheet, Building2, Landmark, ScrollText, Send, Stamp, CheckCircle2, AlertCircle, Users } from 'lucide-react';
+import { FileSpreadsheet, Building2, Landmark, ScrollText, Send, Stamp, CheckCircle2, AlertCircle, Users, Image as ImageIcon } from 'lucide-react';
 import { getSessionContext } from '../../lib/session';
 import { deniedRedirect } from '../../lib/roles';
 import { createClient } from '../../lib/supabase/admin';
-import { COMPANY_COLUMNS, isMissingTable, STAMP_PATH } from '../../lib/company';
+import { COMPANY_COLUMNS, isMissingTable, LOGO_PATH, STAMP_PATH } from '../../lib/company';
 import { TERM_PLACEHOLDERS, type CompanyRow } from '../../lib/company-rules';
 import { signDocumentPaths } from '../../lib/storage-urls';
 import SubmitButton from '../components/SubmitButton';
@@ -47,7 +47,9 @@ export default async function CompanySettingsPage({
   const migrationMissing = !!error && isMissingTable(error);
   const row = (data ?? null) as CompanyRow | null;
 
-  const stampUrl = (await signDocumentPaths([STAMP_PATH]))[STAMP_PATH] ?? null;
+  const signed = await signDocumentPaths([STAMP_PATH, LOGO_PATH]);
+  const stampUrl = signed[STAMP_PATH] ?? null;
+  const logoUrl = signed[LOGO_PATH] ?? null;
 
   return (
     <main className="min-h-screen bg-slate-50">
@@ -133,6 +135,20 @@ export default async function CompanySettingsPage({
                 ))}
               </p>
               <textarea name="terms" rows={14} defaultValue={(row?.terms ?? []).join('\n')} className="input font-mono text-xs leading-relaxed" />
+            </div>
+
+            <div className="card p-5 md:p-6 space-y-3">
+              <h2 className="text-base md:text-lg font-bold text-slate-900 flex items-center gap-2">
+                <ImageIcon className="w-5 h-5 text-brand-600" strokeWidth={2} /> {t('settings.sectionLogo')}
+              </h2>
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl} alt={t('settings.logoAlt')} className="h-16 w-auto border border-slate-200 rounded-lg bg-white p-2" />
+              ) : (
+                <p className="text-sm text-slate-500">{t('settings.logoMissing')}</p>
+              )}
+              <input type="file" name="logo" accept="image/png,image/jpeg" className="block text-sm" />
+              <p className="text-xs text-slate-400">{t('settings.logoHint')}</p>
             </div>
 
             <div className="card p-5 md:p-6 space-y-3">

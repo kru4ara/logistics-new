@@ -17,7 +17,7 @@ const base: CarrierOrderData = {
   carrier: { name: 'Kamex', fullName: 'FUPH KAMEX', country: 'Poland', address: 'Siedlce', taxId: 'PL821', contactPerson: 'Kamil', phone: '+48 1', email: 'k@k.pl' },
   vehicle: { truck: 'W5KAMEX / WS9290G', driver: null, bodyType: 'standard', temperature: null, height: null },
   points: [
-    { kind: 'loading', date: '2026-12-03', company: 'TIESSE SPA', country: 'Italy', city: 'Coccaglio', postalCode: '25030', address: 'Via Marco Polo 3' },
+    { kind: 'loading', date: '2026-12-03', company: 'TIESSE SPA', country: 'Italy', city: 'Coccaglio', postalCode: '25030', address: 'Via Marco Polo 3', gps: { lat: 45.5435, lng: 10.0389 } },
     { kind: 'customs', date: '2026-12-04', company: 'Border Trans', country: 'Italy', city: 'Udine', postalCode: '33100', address: null },
     { kind: 'unloading', date: '2026-12-10', company: 'TLC Brest', country: 'Belarus', city: 'Brest', postalCode: '225038', address: null },
   ],
@@ -31,7 +31,7 @@ const base: CarrierOrderData = {
   notes: 'Pasy 12 szt.',
   terms: ['1) Warunek testowy.'],
   stamp: null,
-  qr: null,
+  logo: null,
 };
 
 async function text(d: CarrierOrderData) {
@@ -48,9 +48,9 @@ describe('zlecenie transportowe', () => {
     const { body, footer } = await text(base);
     for (const s of [
       'ZLECENIE TRANSPORTOWE', 'nr 6941-1', 'ZLECENIODAWCA', 'PRZEWOŹNIK', 'Jan Kowalski', 'FUPH KAMEX',
-      'W5KAMEX / WS9290G', 'Plandeka (standard)', 'ZAŁADUNEK', 'ODPRAWA CELNA', 'ROZŁADUNEK', '03.12.2026',
+      'W5KAMEX / WS9290G', 'Plandeka (standard)', 'Załadunek', 'Odprawa celna', 'Rozładunek', '03.12.2026',
       'kawa', 'Razem', '33', '5000 EUR', '30 dni', 'oryginały CMR', 'nr zlecenia 6941-1', 'Adres do korespondencji',
-      'Pasy 12 szt.', '1) Warunek testowy.', 'AKCEPTACJA ZLECENIA',
+      'Pasy 12 szt.', '1) Warunek testowy.', 'GPS: 45.543500, 10.038900', 'AKCEPTACJA ZLECENIA',
     ]) expect(body).toContain(s);
     expect(footer).toContain('Zlecenie nr 6941-1');
   });
