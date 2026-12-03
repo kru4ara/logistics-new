@@ -106,7 +106,7 @@ PostgREST отдаёт **не больше 1000 строк** на запрос �
 | Что | Интерфейс и выбор | Модули |
 |---|---|---|
 | Фактуры | `lib/invoicing/` — `InvoiceProvider`, `getInvoiceProvider()` (`INVOICING_PROVIDER`) | `fakturowo`, `fakturownia` |
-| GPS | `lib/gps/` — `GpsProvider`, `getGpsProvider()` (`GPS_PROVIDER`); расчёт пробега и топлива — `lib/gps/metrics.ts` | `logisat` |
+| GPS | `lib/gps/` — `GpsProvider`, `getGpsProvider()` (`GPS_PROVIDER`); расчёт пробега и топлива — `lib/gps/metrics.ts`; список машин сервиса — `listVehicles()` (страница `/logisat`) | `logisat-connect` (новая система Logisat, `LOGISAT_CONNECT_API_KEY` + `LOGISAT_CONNECT_CODE`; при автовыборе раньше старой), `logisat` (старая, atlas API) |
 | KSeF (входящие) | `lib/ksef/` — напрямую, токен только на чтение | — |
 | Маршруты по дорогам (карта) | `lib/routing/` — `RoutingProvider`, `getRoutingProvider()` (`ROUTING_PROVIDER`, ключ `GEOAPIFY_API_KEY`); кэш — таблица `trip_routes`, достройка — `lib/routing/fill.ts` (кнопка на `/map`, крон `/api/cron/routes`) | `geoapify` (режим truck) |
 | Почта (письма клиентам) | `lib/mail/` — `MailProvider`, `getMailProvider()` (`MAIL_PROVIDER`) | `smtp` (ящик компании) |

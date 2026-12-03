@@ -1,9 +1,13 @@
 import 'server-only';
 import { logisat, isLogisatConfigured } from './logisat';
+import { logisatConnect, isLogisatConnectConfigured } from './logisat-connect';
 import { GPS_PROVIDER_IDS, type GpsProvider, type GpsProviderId } from './types';
 
-const PROVIDERS: Record<GpsProviderId, GpsProvider> = { logisat };
-const configured: Record<GpsProviderId, () => boolean> = { logisat: isLogisatConfigured };
+const PROVIDERS: Record<GpsProviderId, GpsProvider> = { logisat, 'logisat-connect': logisatConnect };
+const configured: Record<GpsProviderId, () => boolean> = {
+  logisat: isLogisatConfigured,
+  'logisat-connect': isLogisatConnectConfigured,
+};
 
 /**
  * GPS-сервис компании: GPS_PROVIDER=logisat|…, а если не задан — тот, для которого заданы ключи.
