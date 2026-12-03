@@ -10,6 +10,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { getT } from '../../lib/i18n/server';
+import { getGpsProvider } from '../../lib/gps';
+import type { GpsVehicle } from '../../lib/gps/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +31,19 @@ export default async function LogisatPage() {
   if (error) {
     return <div className="p-8 text-red-500">{tr('dir.loadError')}{' '}{error.message}</div>;
   }
+
+  // Машины в GPS-сервисе (если он умеет их отдавать) — подсказка, какой ID вписать в карточку машины.
+  const gps = getGpsProvider();
+  let gpsVehicles: GpsVehicle[] | null = null;
+  let gpsVehiclesError: string | null = null;
+  if (gps?.listVehicles) {
+    try {
+      gpsVehicles = await gps.listVehicles();
+    } catch (e) {
+      gpsVehiclesError = e instanceof Error ? e.message : String(e);
+    }
+  }
+  const plateKey = (s: string | null | undefined) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   const connectedTrucks = (trucks || []).filter(
     (t) => t.logisat_enabled && t.logisat_device_id
@@ -94,6 +109,51 @@ export default async function LogisatPage() {
             </div>
           </div>
         </div>
+
+        {(gpsVehicles || gpsVehiclesError) && (
+          <div className="card p-4 md:p-5 space-y-3">
+            <h2 className="text-base md:text-lg font-bold text-slate-900">
+              {tr('lgs.vehiclesTitle', { name: gps?.name ?? 'GPS' })}
+            </h2>
+            <p className="text-sm text-slate-500">{tr('lgs.vehiclesHint')}</p>
+            {gpsVehiclesError ? (
+              <p className="text-sm text-red-600">{tr('lgs.vehiclesError')}{' '}{gpsVehiclesError}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
+                      <th className="py-2 pr-3">{tr('lgs.colPlate')}</th>
+                      <th className="py-2 pr-3">{tr('lgs.colGpsId')}</th>
+                      <th className="py-2 pr-3">{tr('lgs.colCrm')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(gpsVehicles ?? []).map((v) => {
+                      const truck = (trucks || []).find((t) => plateKey(t.registration_number) === plateKey(v.plate));
+                      const linked = truck && (truck.logisat_device_id === v.id || (v.deviceId && truck.logisat_device_id === v.deviceId));
+                      return (
+                        <tr key={v.id}>
+                          <td className="py-2 pr-3 font-medium">{v.plate || v.name || '—'}</td>
+                          <td className="py-2 pr-3 font-mono text-xs">{v.id}</td>
+                          <td className="py-2 pr-3">
+                            {!truck ? (
+                              <span className="text-slate-400">{tr('lgs.noTruck')}</span>
+                            ) : linked ? (
+                              <span className="text-green-700">{tr('lgs.linked')}</span>
+                            ) : (
+                              <span className="text-amber-700">{tr('lgs.notLinked', { plate: truck.registration_number })}</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
         <LogisatTestForm
           connectedTrucks={connectedTrucks.map((t) => ({

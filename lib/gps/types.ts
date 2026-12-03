@@ -2,8 +2,9 @@
 // выбор — переменная GPS_PROVIDER (или по заданным ключам). Расчёт пробега и топлива —
 // один на всех: lib/gps/metrics.ts.
 
-export type GpsProviderId = 'logisat';
-export const GPS_PROVIDER_IDS: readonly GpsProviderId[] = ['logisat'];
+export type GpsProviderId = 'logisat' | 'logisat-connect';
+// Порядок важен при автовыборе: новая система Logisat — раньше старой.
+export const GPS_PROVIDER_IDS: readonly GpsProviderId[] = ['logisat-connect', 'logisat'];
 
 /** Точка трека в единицах, общих для всех сервисов. */
 export type GpsPoint = {
@@ -34,4 +35,9 @@ export interface GpsProvider {
   name: string;
   /** трек устройства за период [fromSec, toSec], точки по времени */
   fetchTrack(deviceId: string, fromSec: number, toSec: number): Promise<GpsTrack>;
+  /** машины в сервисе (для привязки к машинам CRM); не умеет — метода нет */
+  listVehicles?(): Promise<GpsVehicle[]>;
 }
+
+/** Машина в GPS-сервисе: id для trucks.logisat_device_id, номер — для сопоставления. */
+export type GpsVehicle = { id: string; deviceId: string | null; name: string | null; plate: string | null };
