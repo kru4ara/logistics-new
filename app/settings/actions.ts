@@ -7,7 +7,7 @@ import { requireCapability } from '../../lib/require-office';
 import { getSessionContext } from '../../lib/session';
 import { logAudit } from '../../lib/audit';
 import { parseCompanyForm } from '../../lib/company-rules';
-import { STAMP_PATH } from '../../lib/company';
+import { LOGO_PATH, STAMP_PATH } from '../../lib/company';
 import { getT } from '../../lib/i18n/server';
 
 const COMPANY_AUDIT_ID = '00000000-0000-0000-0000-000000000001';
@@ -52,11 +52,24 @@ export async function saveCompanySettings(formData: FormData) {
     stampUpdated = true;
   }
 
+  // Логотип для шапки заявок: PNG или JPEG.
+  const logo = formData.get('logo');
+  let logoUpdated = false;
+  if (logo instanceof File && logo.size > 0) {
+    if (logo.type !== 'image/png' && logo.type !== 'image/jpeg') back({ error: t('settings.errorLogoType') });
+    if (logo.size > MAX_STAMP_BYTES) back({ error: t('settings.errorStampSize') });
+    const { error: upErr } = await admin.storage
+      .from('documents')
+      .upload(LOGO_PATH, Buffer.from(await logo.arrayBuffer()), { contentType: logo.type, upsert: true });
+    if (upErr) back({ error: t('settings.errorStampUpload', { message: upErr.message }) });
+    logoUpdated = true;
+  }
+
   await logAudit({
     entity_type: 'company',
     entity_id: COMPANY_AUDIT_ID,
     action: 'update',
-    summary: `Изменены настройки компании «${parsed.row.name}»${stampUpdated ? ', загружена печать' : ''}`,
+    summary: `Изменены настройки компании «${parsed.row.name}»${stampUpdated ? ', загружена печать' : ''}${logoUpdated ? ', загружен логотип' : ''}`,
   });
 
   revalidatePath('/settings');

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { translateToPl } from '../../../../../../../lib/translate-pl';
-import { getImageDimensions, scaleImage, downloadAsset, generateQrBuffer } from '../../../../../../../lib/docx/assets';
+import { getImageDimensions, scaleImage, downloadAsset } from '../../../../../../../lib/docx/assets';
 import { createClient } from '../../../../../../../lib/supabase/admin';
 import { scopedClient } from '../../../../../../../lib/supabase/scoped';
-import { getCompany, renderTerms, APP_URL, STAMP_PATH } from '../../../../../../../lib/company';
+import { getCompany, renderTerms, LOGO_PATH, STAMP_PATH } from '../../../../../../../lib/company';
 import { buildCarrierOrder, type PointKind } from '../../../../../../../lib/docx/carrier-order';
+import { exactPoint } from '../../../../../../../lib/geocode';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -88,16 +89,18 @@ export async function GET(
   const paymentDocType = (segment.contractor_payment_document_type === 'scans' ? 'scans' : 'originals') as 'originals' | 'scans';
   const terms = renderTerms(COMPANY, paymentDays, paymentDocType);
 
-  const [stampBuf, qrBuf] = await Promise.all([
+  const [stampBuf, logoBuf] = await Promise.all([
     downloadAsset(supabase, STAMP_PATH, 'STAMP', 'DOCX-SEG'),
-    generateQrBuffer(`${APP_URL}/trips/${tripId}`, 'DOCX-SEG'),
+    downloadAsset(supabase, LOGO_PATH, 'LOGO', 'DOCX-SEG'),
   ]);
 
   const stampDims = stampBuf ? getImageDimensions(stampBuf) : null;
-  const qrDims = qrBuf ? getImageDimensions(qrBuf) : null;
+  const logoDims = logoBuf ? getImageDimensions(logoBuf) : null;
+  // PNG начинается с 0x89 'P' 'N' 'G'; остальное, что пропускают настройки, — JPEG.
+  const logoType: 'png' | 'jpg' = logoBuf && logoBuf[0] === 0x89 && logoBuf[1] === 0x50 ? 'png' : 'jpg';
 
   const stampSize = scaleImage(stampDims, 160, 130, { width: 160, height: 130 });
-  const qrSize = scaleImage(qrDims, 80, 80, { width: 80, height: 80 });
+  const logoSize = scaleImage(logoDims, 220, 70, { width: 220, height: 70 });
 
   // Кто ведёт заказ — контакт для перевозчика; нет менеджера — общий e-mail компании.
   let contact: { name: string | null; phone: string | null; email: string | null } | null = null;
@@ -114,6 +117,40 @@ export async function GET(
   const stopKind = (t: string | undefined): PointKind =>
     t === 'unload' ? 'unloading' : t === 'customs' ? 'customs' : t === 'reload' ? 'reload' : 'loading';
   const stops: any[] = Array.isArray(segment.stops) ? segment.stops : [];
+
+  const rawPoints = [
+    {
+      kind: 'loading' as PointKind,
+      date: segment.date_from,
+      company: segment.from_company,
+      country: segment.from_country,
+      city: segment.from_city,
+      postalCode: segment.from_postal_code,
+      address: segment.from_address,
+    },
+    ...stops.map((st) => ({
+      kind: stopKind(st.type),
+      date: st.date || null,
+      company: st.company || null,
+      country: st.country || null,
+      city: st.city || null,
+      postalCode: st.postal_code || null,
+      address: st.address || null,
+    })),
+    {
+      kind: 'unloading' as PointKind,
+      date: segment.date_to,
+      company: segment.to_company,
+      country: segment.to_country,
+      city: segment.to_city,
+      postalCode: segment.to_postal_code,
+      address: segment.to_address,
+    },
+  ];
+  // GPS каждой точки — только точный (справочник с координатами или адрес до дома).
+  const points = await Promise.all(
+    rawPoints.map(async (pt) => ({ ...pt, gps: await exactPoint(pt.country, pt.city, pt.postalCode, pt.address) })),
+  );
 
   const buffer = await buildCarrierOrder({
     number: zlecenieNumber,
@@ -137,35 +174,7 @@ export async function GET(
       temperature: segment.contractor_transport_temperature ?? null,
       height: segment.contractor_transport_height ?? null,
     },
-    points: [
-      {
-        kind: 'loading',
-        date: segment.date_from,
-        company: segment.from_company,
-        country: segment.from_country,
-        city: segment.from_city,
-        postalCode: segment.from_postal_code,
-        address: segment.from_address,
-      },
-      ...stops.map((st) => ({
-        kind: stopKind(st.type),
-        date: st.date || null,
-        company: st.company || null,
-        country: st.country || null,
-        city: st.city || null,
-        postalCode: st.postal_code || null,
-        address: st.address || null,
-      })),
-      {
-        kind: 'unloading' as PointKind,
-        date: segment.date_to,
-        company: segment.to_company,
-        country: segment.to_country,
-        city: segment.to_city,
-        postalCode: segment.to_postal_code,
-        address: segment.to_address,
-      },
-    ],
+    points,
     cargo: cargoItems.map((c) => ({ position: c.position, label: c.label, type: c.cargoType, pallets: c.pallets, weight: c.weight })),
     freight: { amount: segment.price != null ? Number(segment.price) : null, currency: segment.currency || 'EUR' },
     paymentDays,
@@ -173,7 +182,7 @@ export async function GET(
     notes: segment.notes ?? null,
     terms,
     stamp: stampBuf ? { data: stampBuf, ...stampSize } : null,
-    qr: qrBuf ? { data: qrBuf, ...qrSize } : null,
+    logo: logoBuf && logoDims ? { data: logoBuf, ...logoSize, type: logoType } : null,
   });
 
   const safeContractor = (contractor?.name || 'contractor').replace(/[^a-zA-Z0-9]/g, '_');
