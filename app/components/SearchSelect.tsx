@@ -26,6 +26,7 @@ export default function SearchSelect({
   resetOnPick = false,
   className = 'input',
   ariaLabel,
+  required = false,
 }: {
   options: SearchOption[];
   /** управляемое значение; без него — своё состояние от defaultValue */
@@ -40,6 +41,8 @@ export default function SearchSelect({
   resetOnPick?: boolean;
   className?: string;
   ariaLabel?: string;
+  /** как required у <select>: форма не отправится без выбора, браузер подсветит поле */
+  required?: boolean;
 }) {
   const { t } = useT();
   const [inner, setInner] = useState(defaultValue);
@@ -94,6 +97,19 @@ export default function SearchSelect({
   return (
     <div ref={box} className="relative">
       {name && <input type="hidden" name={name} value={resetOnPick ? '' : current} />}
+      {required && !resetOnPick && (
+        // Невидимое обязательное поле поверх нижнего края: браузерная проверка формы
+        // показывает подсказку у поиска и фокусирует его.
+        <input
+          tabIndex={-1}
+          aria-hidden
+          required
+          value={current}
+          onChange={() => {}}
+          onFocus={() => input.current?.focus()}
+          className="absolute bottom-0 left-1/2 h-px w-px opacity-0 pointer-events-none"
+        />
+      )}
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" strokeWidth={2} />
         <input

@@ -628,7 +628,12 @@ export default async function TripDetailPage({
             <TripSegmentsBlock
               tripId={tripId}
               segments={segments as any}
-              contractors={(contractors || []).map((c) => ({ id: c.id, label: c.name }))}
+              contractors={(contractors || []).map((c) => ({
+                id: c.id,
+                label: c.name,
+                hint: c.country,
+                keywords: [c.full_name, c.tax_id, c.address, c.contact_person, c.phone, c.email].filter(Boolean).join(' '),
+              }))}
               trucks={(tractorsList || []).map((t) => ({ id: t.id, label: t.registration_number }))}
               trailers={(trailersList || []).map((t) => ({ id: t.id, label: t.registration_number }))}
               drivers={(driversList || []).map((d) => ({ id: d.id, label: `${d.first_name} ${d.last_name}` }))}

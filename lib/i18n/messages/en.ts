@@ -1443,6 +1443,7 @@ export const en: Messages = {
     deleteConfirm: 'Delete reminder “{title}”?',
   },
   search: {
+    listCtr: 'Search: name, tax ID, country, contact…',
     placeholder: 'Start typing: name, city, postcode…',
     clear: 'Clear',
     nothing: 'Nothing found',

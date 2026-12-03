@@ -10,7 +10,14 @@ export type Location = {
   default_loading_number: string | null;
 };
 
-export type Option = { id: string; label: string };
+export type Option = {
+  id: string;
+  label: string;
+  /** вторая строка в поиске (страна, город) */
+  hint?: string | null;
+  /** что ещё искать: NIP, полное название, контакты */
+  keywords?: string | null;
+};
 
 export type CargoOption = {
   id: string;

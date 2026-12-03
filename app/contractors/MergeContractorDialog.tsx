@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { GitMerge, X, Loader2, AlertTriangle } from 'lucide-react';
 import { mergeContractors } from './actions';
 import { useT } from '../components/I18nProvider';
+import SearchSelect from '../components/SearchSelect';
 
 type Option = { id: string; label: string };
 
@@ -79,16 +80,13 @@ export default function MergeContractorDialog({
           <label className="block text-sm font-medium text-slate-700 mb-1">
             {t('ctr.mergeInto')}
           </label>
-          <select
+          <SearchSelect
             value={targetId}
-            onChange={(e) => setTargetId(e.target.value)}
+            onChange={setTargetId}
             className="input"
-          >
-            <option value="">{t('seg.pickContractorOpt')}</option>
-            {otherContractors.map((c) => (
-              <option key={c.id} value={c.id}>{c.label}</option>
-            ))}
-          </select>
+            options={otherContractors.map((c) => ({ value: c.id, label: c.label }))}
+            placeholder={t('seg.pickContractorOpt')}
+          />
         </div>
 
         {error && (

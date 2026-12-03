@@ -1,3 +1,5 @@
+import ListSearch from '../components/ListSearch';
+import { searchOptions } from '../../lib/search-rules';
 import Link from 'next/link';
 import { getSessionContext } from '../../lib/session';
 import { redirect } from 'next/navigation';
@@ -26,7 +28,8 @@ import { tPlural } from '../../lib/i18n/translate';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ContractorsPage() {
+export default async function ContractorsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = '' } = await searchParams;
   const { t, locale } = await getT();
   const { role } = await getSessionContext();
   const denied = deniedRedirect(role, 'contractors.view');
@@ -35,7 +38,7 @@ export default async function ContractorsPage() {
   const supabase = await createClient();
   const scoped = await scopedClient();
 
-  const { data: contractors, error } = await supabase
+  const { data: allContractors, error } = await supabase
     .from('contractors')
     .select('*')
     .order('name');
@@ -43,6 +46,20 @@ export default async function ContractorsPage() {
   if (error) {
     return <div className="p-8 text-red-500">{t('dir.loadError')}{' '} {error.message}</div>;
   }
+
+  // Поиск: название, полное название, NIP, страна, адрес, контакты (без регистра и диакритики).
+  const matched = new Set(
+    searchOptions(
+      (allContractors ?? []).map((c) => ({
+        value: c.id as string,
+        label: (c.name as string) ?? '',
+        keywords: [c.full_name, c.tax_id, c.country, c.address, c.contact_person, c.phone, c.email].filter(Boolean).join(' '),
+      })),
+      q,
+      Infinity,
+    ).map((o) => o.value),
+  );
+  const contractors = (allContractors ?? []).filter((c) => matched.has(c.id));
 
   // Считаем сколько заявок экспедирования у каждого подрядчика:
   // сегменты-подрядчики заказов в режиме forwarding.
@@ -86,7 +103,7 @@ export default async function ContractorsPage() {
               {t('nav.contractors')}
             </h1>
             <p className="text-slate-500 mt-1 text-sm md:text-base">
-              {tPlural(t, locale, 'count.firm', contractors?.length || 0)}
+              {tPlural(t, locale, 'count.firm', allContractors?.length || 0)}
             </p>
           </div>
           <Link
@@ -98,7 +115,11 @@ export default async function ContractorsPage() {
           </Link>
         </div>
 
-        {(!contractors || contractors.length === 0) ? (
+        {(allContractors?.length ?? 0) > 0 && <ListSearch placeholder={t('search.listCtr')} />}
+
+        {(allContractors?.length ?? 0) > 0 && contractors.length === 0 ? (
+          <div className="card p-10 text-center text-slate-500">{t('search.nothing')}</div>
+        ) : contractors.length === 0 ? (
           <div className="card p-10 md:p-16 text-center">
             <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-50 flex items-center justify-center">
               <Inbox className="w-8 h-8 text-slate-300" strokeWidth={1.5} />

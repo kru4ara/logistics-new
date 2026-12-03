@@ -39,7 +39,7 @@ type Location = {
   default_loading_number: string | null;
 };
 
-type Option = { id: string; label: string };
+type Option = { id: string; label: string; hint?: string | null; keywords?: string | null };
 
 type CargoOption = {
   id: string;
