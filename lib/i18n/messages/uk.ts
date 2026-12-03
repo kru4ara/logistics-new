@@ -1443,6 +1443,7 @@ export const uk: Messages = {
     deleteConfirm: 'Видалити нагадування «{title}»?',
   },
   search: {
+    listCtr: 'Пошук: назва, NIP, країна, контакт…',
     placeholder: 'Почніть вводити: назва, місто, індекс…',
     clear: 'Очистити',
     nothing: 'Нічого не знайдено',

@@ -1,5 +1,6 @@
 'use client';
 
+import SearchSelect from '../../components/SearchSelect';
 import { Truck, Users, Coins } from 'lucide-react';
 import type { Option } from './types';
 import { useT } from '../../components/I18nProvider';
@@ -124,17 +125,14 @@ export default function SegmentExecutorBlock({
         <>
           <div>
             <label className={labelClass}>{t('seg.contractorReq')}</label>
-            <select
+            <SearchSelect
               value={contractorId}
-              onChange={(e) => setContractorId(e.target.value)}
+              onChange={setContractorId}
               required
               className={inputClass}
-            >
-              <option value="">{t('seg.pickContractorOpt')}</option>
-              {contractors.map((c) => (
-                <option key={c.id} value={c.id}>{c.label}</option>
-              ))}
-            </select>
+              options={contractors.map((c) => ({ value: c.id, label: c.label, hint: c.hint, keywords: c.keywords }))}
+              placeholder={t('seg.pickContractorOpt')}
+            />
           </div>
 
           <div className="bg-white rounded-lg border border-amber-200 p-3 space-y-2">

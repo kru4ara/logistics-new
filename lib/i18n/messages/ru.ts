@@ -1445,6 +1445,7 @@ export const ru = {
     deleteConfirm: 'Удалить напоминание "{title}"?',
   },
   search: {
+    listCtr: 'Поиск: название, NIP, страна, контакт…',
     placeholder: 'Начните вводить: название, город, индекс…',
     clear: 'Очистить',
     nothing: 'Ничего не найдено',

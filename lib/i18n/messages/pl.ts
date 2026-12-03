@@ -1443,6 +1443,7 @@ export const pl: Messages = {
     deleteConfirm: 'Usunąć przypomnienie „{title}”?',
   },
   search: {
+    listCtr: 'Szukaj: nazwa, NIP, kraj, kontakt…',
     placeholder: 'Zacznij pisać: nazwa, miasto, kod…',
     clear: 'Wyczyść',
     nothing: 'Nic nie znaleziono',
