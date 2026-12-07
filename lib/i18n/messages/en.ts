@@ -1982,6 +1982,7 @@ export const en: Messages = {
     openProvider: 'Open {provider}',
     cancel: 'Cancel invoice',
     cancelConfirm: 'Delete invoice {number} in {provider} and issue it again? Possible only until it is sent to KSeF.',
+    gone: 'This invoice no longer exists in {provider} — remove it from the order with “Cancel invoice”.',
     cancelInKsef: 'The invoice has already been sent to KSeF and cannot be deleted. Fix it with a corrective invoice (korekta).',
     cancelPaid: 'The order is marked as paid — undo the payment first.',
     markOnly: 'Invoice issued outside the CRM — just change the status',

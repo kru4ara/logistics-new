@@ -1,7 +1,7 @@
 import 'server-only';
 import { addDaysIso, type InvoiceInput } from '../invoice-rules';
 import { buildFakturowoParams, parseReply, parseDocList, parseDocPage, isFakturowoCorrection, type FakturowoDoc } from './fakturowo-rules';
-import { InvoicingError, KSEF_LOCKED, type InvoiceProvider, type InvoiceSnapshot, type RemoteInvoice } from './types';
+import { InvoicingError, INVOICE_GONE, KSEF_LOCKED, type InvoiceProvider, type InvoiceSnapshot, type RemoteInvoice } from './types';
 
 // Fakturowo.pl. Переменная: FAKTUROWO_API_ID — Konto → API (услуга API платная, разовая активация).
 // FAKTUROWO_API_URL — только для тестов (заглушка).
@@ -47,7 +47,8 @@ async function findDoc(apiNumer: string): Promise<FakturowoDoc> {
   if (one) return one;
   const all = await listDocs(20);
   const doc = all.find((d) => d.apiNumer === apiNumer);
-  if (!doc) throw new InvoicingError(`document ${apiNumer} not found`);
+  // Нет ни в ответе по номеру, ни в списке — документ удалён в Fakturowo.
+  if (!doc) throw new InvoicingError(INVOICE_GONE, 404);
   return doc;
 }
 

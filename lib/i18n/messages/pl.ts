@@ -1982,6 +1982,7 @@ export const pl: Messages = {
     openProvider: 'Otwórz {provider}',
     cancel: 'Anuluj fakturę',
     cancelConfirm: 'Usunąć fakturę {number} w {provider} i wystawić ponownie? Można to zrobić, dopóki nie została wysłana do KSeF.',
+    gone: 'W {provider} tej faktury już nie ma — usuń ją z zlecenia przyciskiem „Anuluj fakturę”.',
     cancelInKsef: 'Faktura została już wysłana do KSeF — nie można jej usunąć. Popraw ją fakturą korygującą.',
     cancelPaid: 'Zlecenie jest oznaczone jako opłacone — najpierw cofnij płatność.',
     markOnly: 'Faktura wystawiona poza CRM — tylko zmień status',
