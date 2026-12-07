@@ -8,7 +8,7 @@ import { logAudit } from '../../lib/audit';
 import { getT } from '../../lib/i18n/server';
 import { getCompany } from '../../lib/company';
 import { getInvoiceProvider, providerById } from '../../lib/invoicing';
-import type { InvoiceSnapshot } from '../../lib/invoicing/types';
+import { isInvoiceGone, type InvoiceSnapshot } from '../../lib/invoicing/types';
 import {
   validateInvoice,
   normalizeCountry,
@@ -174,6 +174,7 @@ export async function refreshInvoice(tripId: string): Promise<Result> {
     const s = await provider.refresh(externalId);
     await supabase.from('trips').update(snapFields(s)).eq('id', tripId);
   } catch (e) {
+    if (isInvoiceGone(e)) return { ok: false, message: t('inv.gone', { provider: provider.name }) };
     return { ok: false, message: t('inv.apiError', { provider: provider.name, msg: errMsg(e) }) };
   }
   revalidatePath(`/trips/${tripId}`);
@@ -219,6 +220,8 @@ export async function cancelInvoice(tripId: string): Promise<Result> {
   if (trip.status === 'paid') return { ok: false, message: t('inv.cancelPaid') };
 
   const externalId = trip.invoice_external_id as string;
+  // Фактуру могли удалить прямо в сервисе — тогда удалять там нечего, освобождаем заказ.
+  let goneInService = false;
   try {
     // Состояние спрашиваем у сервиса, а не у своей базы: фактуру могли отправить в KSeF только что.
     const s = await provider.refresh(externalId);
@@ -229,7 +232,8 @@ export async function cancelInvoice(tripId: string): Promise<Result> {
     }
     await provider.cancel(externalId);
   } catch (e) {
-    return { ok: false, message: t('inv.apiError', { provider: provider.name, msg: errMsg(e) }) };
+    if (!isInvoiceGone(e)) return { ok: false, message: t('inv.apiError', { provider: provider.name, msg: errMsg(e) }) };
+    goneInService = true;
   }
 
   const { error } = await supabase
@@ -253,7 +257,9 @@ export async function cancelInvoice(tripId: string): Promise<Result> {
     entity_id: tripId,
     action: 'update',
     changes: { invoice_number: { before: trip.invoice_number ?? null, after: null } },
-    summary: `Отменена фактура ${trip.invoice_number ?? externalId} по заказу №${trip.trip_number ?? '—'} (${provider.name}, до KSeF)`,
+    summary: goneInService
+      ? `Снята фактура ${trip.invoice_number ?? externalId} с заказа №${trip.trip_number ?? '—'}: в ${provider.name} её уже нет (удалена там)`
+      : `Отменена фактура ${trip.invoice_number ?? externalId} по заказу №${trip.trip_number ?? '—'} (${provider.name}, до KSeF)`,
   });
   revalidatePath(`/trips/${tripId}`);
   revalidatePath('/receivables');

@@ -73,3 +73,11 @@ export class InvoicingError extends Error {
  */
 export const KSEF_LOCKED = 'ksefLocked';
 export const isKsefLocked = (e: unknown): boolean => e instanceof InvoicingError && e.message === KSEF_LOCKED;
+
+/**
+ * Фактуры в сервисе уже нет (удалили там вручную). Для отмены в CRM это не ошибка:
+ * удалять нечего, заказ просто освобождаем.
+ */
+export const INVOICE_GONE = 'invoiceGone';
+export const isInvoiceGone = (e: unknown): boolean =>
+  e instanceof Error && (e.message === INVOICE_GONE || (e as { status?: number }).status === 404);
