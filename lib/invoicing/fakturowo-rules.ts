@@ -2,8 +2,8 @@
 // API: POST https://www.fakturowo.pl/api, поля формы; ответ — строки текста:
 // 1-я строка «1» (успех) или «0» (ошибка), 2-я — api_numer или текст ошибки.
 // В KSeF Fakturowo через API не отправляет: кнопка «Wyślij do KSeF» в их программе.
-import type { InvoiceInput } from '../invoice-rules';
-import { EU_COUNTRIES } from '../invoice-rules';
+import type { InvoiceInput, SellerBank } from '../invoice-rules';
+import { EU_COUNTRIES, sellerBankNote } from '../invoice-rules';
 
 /** «2026-11-15» → «15-11-2026». */
 export const ddmmyyyy = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
@@ -37,6 +37,7 @@ export function buildFakturowoParams(
   i: InvoiceInput,
   paymentDue: string,
   bankAccount: string | null,
+  bank?: SellerBank | null,
 ): Record<string, string> {
   const { rodzaj, stawka } = fakturowoKind(i);
   const p: Record<string, string> = {
@@ -72,7 +73,9 @@ export function buildFakturowoParams(
   if (i.buyer.email) p.nabywca_email = i.buyer.email;
   if (bankAccount) p.dokument_konto = bankAccount;
   // У типов 48/49 пометка о «np»/odwrotne obciążenie уже в самом документе.
-  const note = [rodzaj === '0' && i.reverseCharge ? 'Odwrotne obciążenie' : null, i.note?.trim() || null]
+  // API Fakturowo не принимает название банка и SWIFT — только номер счёта, поэтому
+  // полные реквизиты (банк, SWIFT/BIC, IBAN) идут строкой в примечания.
+  const note = [rodzaj === '0' && i.reverseCharge ? 'Odwrotne obciążenie' : null, i.note?.trim() || null, sellerBankNote(bank, bankAccount)]
     .filter(Boolean)
     .join('\n');
   if (note) p.dokument_uwagi = note;

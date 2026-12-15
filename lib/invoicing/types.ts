@@ -1,6 +1,6 @@
 // Общий интерфейс сервиса фактур. Каждый сервис (Fakturowo.pl, Fakturownia, …) —
 // отдельный модуль в lib/invoicing/, выбор — переменная INVOICING_PROVIDER.
-import type { InvoiceInput } from '../invoice-rules';
+import type { InvoiceInput, SellerBank } from '../invoice-rules';
 
 export type ProviderId = 'fakturowo' | 'fakturownia';
 export const PROVIDER_IDS: readonly ProviderId[] = ['fakturowo', 'fakturownia'];
@@ -48,7 +48,10 @@ export type RemoteInvoice = {
 };
 
 export interface InvoiceProvider extends ProviderInfo {
-  issue(input: InvoiceInput, opts: { bankAccount: string | null; sendToKsef: boolean }): Promise<IssueResult>;
+  issue(
+    input: InvoiceInput,
+    opts: { bankAccount: string | null; bank?: SellerBank | null; sendToKsef: boolean },
+  ): Promise<IssueResult>;
   refresh(externalId: string): Promise<InvoiceSnapshot>;
   /** повторная отправка в KSeF — только у сервисов с autoKsef */
   resendToKsef?(externalId: string): Promise<InvoiceSnapshot>;

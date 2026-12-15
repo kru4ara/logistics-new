@@ -83,9 +83,9 @@ export const fakturowo: InvoiceProvider = {
   autoKsef: false,
   appUrl: 'https://www.fakturowo.pl/dokumenty',
 
-  async issue(input: InvoiceInput, { bankAccount }) {
+  async issue(input: InvoiceInput, { bankAccount, bank }) {
     const paymentDue = addDaysIso(input.issueDate, input.paymentDays);
-    const lines = await post(buildFakturowoParams(input, paymentDue, bankAccount));
+    const lines = await post(buildFakturowoParams(input, paymentDue, bankAccount, bank));
     const externalId = lines[0];
     if (!externalId) throw new InvoicingError('empty api_numer');
     // Номер документа в ответе на сохранение не приходит — читаем из списка.

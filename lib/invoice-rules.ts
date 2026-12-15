@@ -125,8 +125,34 @@ export function taxNoKind(country: string | null, taxId: string): '' | 'nip_ue' 
   return 'other';
 }
 
+/** Банк продавца для фактуры: название и SWIFT/BIC (номер счёта передаётся отдельно). */
+export type SellerBank = { name: string | null; swift: string | null };
+
+/**
+ * Поле «Банк» из настроек компании → название и SWIFT:
+ * «PKO Bank Polski S.A. - SWIFT BPKOPLPWXXX», «PKO BP, SWIFT: BPKOPLPW», «PKO BP (BIC BPKOPLPW)».
+ */
+export function parseSellerBank(raw: string | null | undefined): SellerBank {
+  const s = (raw ?? '').trim();
+  if (!s) return { name: null, swift: null };
+  const m = /(?:SWIFT|BIC)(?:\s*\/\s*(?:SWIFT|BIC))?\s*[:-]?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/i.exec(s);
+  const swift = m ? m[1].toUpperCase() : null;
+  const name = (m ? s.slice(0, m.index) : s).replace(/[\s,;\-–(]+$/, '').trim() || null;
+  return { name, swift };
+}
+
+/** Строка реквизитов банка для примечания фактуры (сервисы фактур не печатают SWIFT сами). */
+export function sellerBankNote(bank: SellerBank | null | undefined, account: string | null): string | null {
+  if (!bank?.name && !bank?.swift) return null;
+  return [
+    bank.name ? `Bank: ${bank.name}` : null,
+    bank.swift ? `SWIFT/BIC: ${bank.swift}` : null,
+    account ? `IBAN: ${account}` : null,
+  ].filter(Boolean).join(', ');
+}
+
 /** JSON фактуры для POST /invoices.json. Продавец — из настроек аккаунта Fakturownia. */
-export function buildInvoicePayload(i: InvoiceInput, bankAccount: string | null) {
+export function buildInvoicePayload(i: InvoiceInput, bankAccount: string | null, bank?: SellerBank | null) {
   const tax = i.tax === 'np' || i.tax === 'zw' ? i.tax : Number(i.tax);
   const net = Math.round(i.netAmount * 100) / 100;
   const position: Record<string, unknown> = {
@@ -166,7 +192,10 @@ export function buildInvoicePayload(i: InvoiceInput, bankAccount: string | null)
   if (i.tax === 'np' && i.npKind) invoice.np_tax_kind = i.npKind;
   if (i.buyer.email) invoice.buyer_email = i.buyer.email;
   if (bankAccount) invoice.seller_bank_account = bankAccount;
-  const note = [i.reverseCharge ? 'Odwrotne obciążenie' : null, i.note?.trim() || null].filter(Boolean).join('\n');
+  if (bank?.name) invoice.seller_bank = bank.name;
+  const note = [i.reverseCharge ? 'Odwrotne obciążenie' : null, i.note?.trim() || null, sellerBankNote(bank, bankAccount)]
+    .filter(Boolean)
+    .join('\n');
   if (note) invoice.description = note.slice(0, 1000);
   return { invoice };
 }
