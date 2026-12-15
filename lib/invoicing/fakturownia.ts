@@ -31,8 +31,8 @@ export const fakturownia: InvoiceProvider = {
   autoKsef: true,
   appUrl: 'https://fakturownia.pl',
 
-  async issue(input, { bankAccount, sendToKsef }) {
-    const inv = await wrap(createInvoice(buildInvoicePayload(input, bankAccount), sendToKsef));
+  async issue(input, { bankAccount, bank, sendToKsef }) {
+    const inv = await wrap(createInvoice(buildInvoicePayload(input, bankAccount, bank), sendToKsef));
     return { ...snap(inv), externalId: String(inv.id), paymentDue: inv.payment_to ?? null };
   },
   refresh: async (id) => snap(await wrap(getInvoice(Number(id)))),

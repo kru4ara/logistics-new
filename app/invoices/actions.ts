@@ -11,6 +11,7 @@ import { getInvoiceProvider, providerById } from '../../lib/invoicing';
 import { isInvoiceGone, type InvoiceSnapshot } from '../../lib/invoicing/types';
 import {
   validateInvoice,
+  parseSellerBank,
   normalizeCountry,
   normalizeTaxId,
   TAX_RATES,
@@ -111,11 +112,13 @@ export async function issueInvoice(tripId: string, fd: FormData): Promise<Result
 
   const company = await getCompany();
   const bankAccount = (currency === 'EUR' ? company.accountEur : company.accountPln) || null;
+  // Полные реквизиты банка (название, SWIFT) — из поля «Банк» в настройках компании.
+  const bank = parseSellerBank(company.bank);
   const sendToKsef = provider.autoKsef && fd.get('send_ksef') === 'on';
 
   let res;
   try {
-    res = await provider.issue(input, { bankAccount, sendToKsef });
+    res = await provider.issue(input, { bankAccount, bank, sendToKsef });
   } catch (e) {
     return { ok: false, message: t('inv.apiError', { provider: provider.name, msg: errMsg(e) }) };
   }
