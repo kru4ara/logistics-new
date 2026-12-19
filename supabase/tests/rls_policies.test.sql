@@ -947,4 +947,28 @@ select public.assert_count('fuel: delete refuel rolls back next start', 1,
 delete from public.trip_segments where truck_id = 'b0b0b0b0-0000-4000-8000-000000000001';
 delete from public.trips where truck_id = 'b0b0b0b0-0000-4000-8000-000000000001';
 delete from public.trucks where id = 'b0b0b0b0-0000-4000-8000-000000000001';
+
+-- ============================================================
+-- ПОДРЯДЧИК ВМЕСТО НАС (057): участок перевели на подрядчика —
+-- машина, прицеп и водитель уходят из заказа (заявка 6946)
+-- ============================================================
+insert into public.trucks (id, registration_number) values ('c0c0c0c0-0000-4000-8000-000000000001', 'ASSET-TEST');
+insert into public.contractors (id, name) values ('c0c0c0c0-0000-4000-8000-000000000002', 'Contractor 057');
+insert into public.trips (id, status, start_date) values ('c0c0c0c0-0000-4000-8000-000000000011', 'active', '2031-01-01');
+insert into public.trip_segments (id, trip_id, position, executor_type, truck_id, driver_id) values
+  ('c0c0c0c0-0000-4000-8000-000000000021', 'c0c0c0c0-0000-4000-8000-000000000011', 1, 'us',
+   'c0c0c0c0-0000-4000-8000-000000000001', 'dddddddd-dddd-dddd-dddd-dddddddddddd');
+select public.assert_count('assets: our segment puts truck and driver on the order', 1,
+  $q$select count(*) from public.trips where id = 'c0c0c0c0-0000-4000-8000-000000000011'
+     and truck_id = 'c0c0c0c0-0000-4000-8000-000000000001' and driver_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd'$q$);
+update public.trip_segments
+   set executor_type = 'contractor', truck_id = null, driver_id = null, contractor_id = 'c0c0c0c0-0000-4000-8000-000000000002'
+ where id = 'c0c0c0c0-0000-4000-8000-000000000021';
+select public.assert_count('assets: contractor-only order has no truck or driver', 1,
+  $q$select count(*) from public.trips where id = 'c0c0c0c0-0000-4000-8000-000000000011'
+     and truck_id is null and driver_id is null and trailer_id is null$q$);
+delete from public.trip_segments where trip_id = 'c0c0c0c0-0000-4000-8000-000000000011';
+delete from public.trips where id = 'c0c0c0c0-0000-4000-8000-000000000011';
+delete from public.contractors where id = 'c0c0c0c0-0000-4000-8000-000000000002';
+delete from public.trucks where id = 'c0c0c0c0-0000-4000-8000-000000000001';
 set role anon;
