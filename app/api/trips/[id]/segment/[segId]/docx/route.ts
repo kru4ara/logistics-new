@@ -103,7 +103,8 @@ export async function GET(
   const stampSize = scaleImage(stampDims, 150, 110, { width: 150, height: 110 });
   const logoSize = scaleImage(logoDims, 220, 70, { width: 220, height: 70 });
 
-  // Кто ведёт заказ — контакт для перевозчика; нет менеджера — общий e-mail компании.
+  // Кто ведёт заказ — имя и телефон менеджера. E-mail в заявке всегда рабочий
+  // (компании из настроек), а не личный ящик менеджера: перевозчик пишет на фирму.
   let contact: { name: string | null; phone: string | null; email: string | null } | null = null;
   if (trip.manager_id) {
     const { data: m } = await supabase
@@ -111,7 +112,7 @@ export async function GET(
       .select('full_name, phone, email')
       .eq('id', trip.manager_id)
       .maybeSingle();
-    if (m) contact = { name: m.full_name ?? null, phone: m.phone ?? null, email: m.email ?? null };
+    if (m) contact = { name: m.full_name ?? null, phone: m.phone ?? null, email: COMPANY.email || m.email || null };
   }
   if (!contact && COMPANY.email) contact = { name: null, phone: null, email: COMPANY.email };
 
