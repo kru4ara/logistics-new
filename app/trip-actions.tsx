@@ -14,6 +14,7 @@ import { getScope } from '../lib/scope';
 import { tripVisibleToScope } from '../lib/scope-rules';
 import { getT } from '../lib/i18n/server';
 import { formatEur } from '../lib/i18n/format';
+import { accrualNotes, accrualStep, findAccrual } from '../lib/expense-accrual';
 
 // ============================================================
 // Добавление расхода
@@ -193,7 +194,10 @@ export async function deleteExpense(expenseId: string, tripId: string) {
   redirect(`/trips/${tripId}?toast=expense_deleted`);
 }
 
-export async function updateExpense(expenseId: string, formData: FormData) {
+export async function updateExpense(
+  expenseId: string,
+  formData: FormData,
+): Promise<{ success: true } | { success: false; error: string }> {
   const { t } = await getT();
   // Та же проверка, что и в deleteExpense: водитель правит только свои расходы.
   const access = await requireExpenseAccess(expenseId);
@@ -202,8 +206,7 @@ export async function updateExpense(expenseId: string, formData: FormData) {
   }
 
   const supabase = await createClient();
-  const tripId = formData.get('trip_id') as string;
-  
+
   const category = formData.get('category') as string;
   const original_amount = parseFloat(formData.get('original_amount') as string) || 0;
   const currency = formData.get('currency') as string;
@@ -211,6 +214,36 @@ export async function updateExpense(expenseId: string, formData: FormData) {
   const description = (formData.get('description') as string)?.trim() || null;
   const expense_date = (formData.get('expense_date') as string) || null;
   const paid_by_driver = formData.get('paid_by_driver') === 'on';
+
+  // Рейс берём из самого расхода, а не из формы: доступ проверен именно по нему.
+  const { data: before, error: beforeErr } = await supabase
+    .from('trip_expenses')
+    .select('trip_id, category, paid_by_driver, amount_eur, original_amount, currency')
+    .eq('id', expenseId)
+    .maybeSingle();
+  if (beforeErr || !before) {
+    return { success: false, error: t('tripErr.updateExpense', { msg: beforeErr?.message ?? '—' }) };
+  }
+  const tripId = before.trip_id as string;
+  const after = { category, paid_by_driver, amount_eur, original_amount, currency };
+
+  // Начисление водителю должно соответствовать расходу: галочку поставили — долг
+  // появился, сняли — исчез, сумму поправили — изменилась.
+  const [{ data: trip }, { data: accruals, error: accErr }] = await Promise.all([
+    supabase.from('trips').select('driver_id, trip_number').eq('id', tripId).maybeSingle(),
+    supabase
+      .from('driver_transactions')
+      .select('id, driver_id, expense_id, original_amount, currency')
+      .eq('trip_id', tripId)
+      .eq('type', 'accrual'),
+  ]);
+  if (accErr) return { success: false, error: t('tripErr.updateExpense', { msg: accErr.message }) };
+  const accrual = findAccrual(expenseId, [before, after], accruals ?? []);
+  const step = accrualStep(before, after, Boolean(accrual));
+  const driverId = (accrual?.driver_id ?? trip?.driver_id ?? null) as string | null;
+  if (step === 'create' && !driverId && paid_by_driver) {
+    return { success: false, error: t('expense.noDriverHint') };
+  }
 
   const { error } = await supabase
     .from('trip_expenses')
@@ -225,12 +258,61 @@ export async function updateExpense(expenseId: string, formData: FormData) {
     })
     .eq('id', expenseId);
 
-  if (error) throw new Error(t('tripErr.updateExpense', { msg: error.message }));
+  if (error) return { success: false, error: t('tripErr.updateExpense', { msg: error.message }) };
 
-  // Пересчитываем баланс водителя, если это ЗП или оплачено им
-  // (упрощенно: просто ревалидируем пути)
+  let txId: string | null = accrual?.id ?? null;
+  let txError: string | null = null;
+  if (step === 'create' && driverId) {
+    const { data: tx, error: e } = await supabase
+      .from('driver_transactions')
+      .insert({
+        driver_id: driverId,
+        trip_id: tripId,
+        expense_id: expenseId,
+        type: 'accrual',
+        amount_eur,
+        original_amount,
+        currency,
+        date: expense_date || new Date().toISOString().split('T')[0],
+        notes: accrualNotes(category, description, trip?.trip_number ?? null),
+      })
+      .select('id')
+      .single();
+    txId = tx?.id ?? null;
+    txError = e?.message ?? null;
+  } else if (step === 'update' && accrual) {
+    const { error: e } = await supabase
+      .from('driver_transactions')
+      .update({
+        expense_id: expenseId,
+        amount_eur,
+        original_amount,
+        currency,
+        ...(expense_date ? { date: expense_date } : {}),
+      })
+      .eq('id', accrual.id);
+    txError = e?.message ?? null;
+  } else if (step === 'delete' && accrual) {
+    const { error: e } = await supabase.from('driver_transactions').delete().eq('id', accrual.id);
+    txError = e?.message ?? null;
+  }
+
+  if (txId && !txError && (step === 'create' || step === 'delete')) {
+    await logAudit({
+      entity_type: 'driver_transaction',
+      entity_id: txId,
+      action: step,
+      summary:
+        step === 'create'
+          ? `Начислен долг водителю при правке расхода: ${original_amount} ${currency} (≈ ${formatEur(amount_eur, 'auto')})`
+          : `Снято начисление водителю при правке расхода: ${before.original_amount} ${before.currency}`,
+    });
+  }
+
   revalidatePath(`/trips/${tripId}`);
   revalidatePath('/drivers');
+  if (driverId) revalidatePath(`/drivers/${driverId}`);
+  if (txError) return { success: false, error: t('tripErr.updateExpense', { msg: txError }) };
   return { success: true };
 }
 

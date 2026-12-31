@@ -28,8 +28,12 @@ export default function EditExpenseDialog({
     
     startTransition(async () => {
       try {
-        await updateExpense(expense.id, formData);
+        const res = await updateExpense(expense.id, formData);
         router.refresh();
+        if (!res.success) {
+          setError(res.error);
+          return;
+        }
         onClose();
       } catch (err: any) {
         setError(err.message || t('seg.saveError'));
